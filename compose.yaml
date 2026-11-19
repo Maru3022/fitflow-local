@@ -127,9 +127,6 @@
                                                                "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE":  "http://eureka-server:8761/eureka/",
                                                                "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                            },
-                                           "ports":  [
-                                                         "127.0.0.1:8761:8761"
-                                                     ],
                                            "build":  {
                                                          "dockerfile":  "../fitflow-local/Dockerfile",
                                                          "context":  "../Eureka-server"
@@ -158,6 +155,7 @@
                                                              "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
                                                              "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                              "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
+                                                             "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                              "SERVER_PORT":  "8075",
                                                              "SPRING_DATA_REDIS_HOST":  "redis",
                                                              "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
@@ -196,6 +194,7 @@
                                               "environment":  {
                                                                   "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
                                                                   "JWT_ACCESS_EXPIRATION":  "900000",
+                                                                  "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                                   "JWT_REFRESH_EXPIRATION":  "604800000",
                                                                   "SPRING_DATASOURCE_USERNAME":  "fitflow",
                                                                   "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
@@ -213,9 +212,6 @@
                                                                   "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE":  "15",
                                                                   "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                               },
-                                              "ports":  [
-                                                            "127.0.0.1:8085:8085"
-                                                        ],
                                               "build":  {
                                                             "dockerfile":  "../fitflow-local/Dockerfile",
                                                             "context":  "../Training-Servive"
@@ -248,6 +244,7 @@
                      "trains-service":  {
                                             "environment":  {
                                                                 "DB_URL":  "jdbc:postgresql://postgres:5432/trains_db",
+                                                                "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                                 "DB_USERNAME":  "fitflow",
                                                                 "DB_PASSWORD":  "fitflow-local",
                                                                 "REDIS_HOST":  "redis",
@@ -268,9 +265,6 @@
                                                                 "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE":  "15",
                                                                 "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                             },
-                                            "ports":  [
-                                                          "127.0.0.1:8035:8035"
-                                                      ],
                                             "build":  {
                                                           "dockerfile":  "../fitflow-local/Dockerfile",
                                                           "context":  "../Trains-Service"
@@ -309,6 +303,7 @@
                                                                     "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                     "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                     "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/nutrition_db",
+                                                                    "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                                     "SPRING_DATA_REDIS_PORT":  "6379",
                                                                     "SPRING_DATA_REDIS_HOST":  "redis",
                                                                     "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
@@ -318,9 +313,6 @@
                                                                     "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE":  "15",
                                                                     "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                                 },
-                                                "ports":  [
-                                                              "127.0.0.1:8083:8083"
-                                                          ],
                                                 "build":  {
                                                               "dockerfile":  "../fitflow-local/Dockerfile",
                                                               "context":  "../Training-Nutrition"
@@ -378,9 +370,6 @@
                                                                        "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH":  "false",
                                                                        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                                    },
-                                                   "ports":  [
-                                                                 "127.0.0.1:8086:8086"
-                                                             ],
                                                    "build":  {
                                                                  "dockerfile":  "../fitflow-local/Dockerfile",
                                                                  "context":  "../Training_Notification"
@@ -416,6 +405,7 @@
                      "saga-orchestrator":  {
                                                "environment":  {
                                                                    "POSTGRES_URL":  "jdbc:postgresql://postgres:5432/saga_orchestrator",
+                                                                   "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                                    "POSTGRES_USER":  "fitflow",
                                                                    "POSTGRES_PASSWORD":  "fitflow-local",
                                                                    "REDIS_HOST":  "redis",
@@ -438,9 +428,6 @@
                                                                    "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                                    ,"SAGA_TOPIC_USER_CREATED":  "user.created"
                                                                },
-                                               "ports":  [
-                                                             "127.0.0.1:8090:8090"
-                                                         ],
                                                "build":  {
                                                              "dockerfile":  "../fitflow-local/Dockerfile",
                                                              "context":  "../Saga-Orchestrator"
@@ -474,6 +461,7 @@
                                                     "environment":  {
                                                                         "SPRING_DATASOURCE_USERNAME":  "fitflow",
                                                                         "FITFLOW_EMBEDDINGS_ENABLED":  "false",
+                                                                        "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
                                                                         "EUREKA_CLIENT_FETCH_REGISTRY":  "true",
                                                                         "EUREKA_CLIENT_ENABLED":  "true",
                                                                         "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
@@ -494,9 +482,6 @@
                                                                         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE":  "15",
                                                                         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
                                                                     },
-                                                    "ports":  [
-                                                                  "127.0.0.1:8026:8026"
-                                                              ],
                                                     "volumes":  [
                                                                     "media-data:/data/uploads"
                                                                 ],
