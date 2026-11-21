@@ -2,9 +2,24 @@ $ErrorActionPreference = 'Stop'
 $baseUrl = 'http://localhost:8075/api/v1'
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
-$health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$appPort = '5173'
+$envFile = Join-Path $root '.env'
+if (Test-Path -LiteralPath $envFile) {
+    $configuredPort = Get-Content -LiteralPath $envFile |
+        Where-Object { $_ -match '^APP_PORT=' } |
+        Select-Object -Last 1
+    if ($configuredPort) { $appPort = ($configuredPort -split '=', 2)[1].Trim() }
+}
+if ($env:APP_PORT) { $appPort = $env:APP_PORT }
+
+try {
+    $health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
+} catch {
+    throw 'FitFlow is not running. Run .\start.ps1 successfully before the smoke test.'
+}
 if ($health.status -ne 'UP') { throw 'API Gateway is not healthy' }
-$frontend = Invoke-WebRequest -UseBasicParsing -Uri 'http://localhost:5173' -TimeoutSec 10
+$frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" -TimeoutSec 10
 if ($frontend.StatusCode -ne 200) { throw 'Frontend is not available' }
 
 function Invoke-FitFlowJson {
