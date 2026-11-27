@@ -22,7 +22,7 @@
 | Trains-Service | tech/security-sast | 9043a30 | origin/tech/security-sast 9043a30 | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy and source CI failures need review |
 | Training-Nutrition | tech/security-sast | 70ac9b2 | origin/tech/security-sast 70ac9b2 | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy findings gate open |
 | Training_Notification | tech/security-sast | 1cf38e0 | origin/tech/security-sast 1cf38e0 | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Gitleaks one historical SMTP password key |
-| fitflow-local | tech/project-documentation | 276add7 | remote unavailable | Audit, executive, merge, runbook, pending tests, k6 scripts, README | Локально | Push blocked: Repository not found | 404 remote; no replacement repo |
+| fitflow-local | tech/project-documentation | 056e91f | remote unavailable | Audit, executive, merge, runbook, pending tests, k6 scripts, README, incident protections | Локально | Push blocked: Repository not found | 404 remote; no replacement repo |
 | fitflow-local | tech/kafka-persistence | b49db31 | remote unavailable | Compose Kafka persistent volume/log dirs | Локально | Push blocked: Repository not found | 404 remote |
 | fitflow-local | tech/nginx-hardening-local | 644ba5a | remote unavailable | Local frontend.conf | Локально | Push blocked: Repository not found | 404 remote |
 | fitflow-local | tech/ci-pipeline-recovery-local | 0377ac7 | remote unavailable | CI nginx validation and smoke route | Локально | Push blocked: Repository not found | 404 remote |
