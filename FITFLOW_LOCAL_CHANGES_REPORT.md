@@ -14,6 +14,7 @@
 | Recommendation-Service | tech/observability | 2ffe5ed | origin/tech/observability 2ffe5ed | Loki init, Prometheus network | Да | PR #2 open, CI success | No merge |
 | Recommendation-Service | tech/security-sast | 0c57a1a | origin/tech/security-sast 0c57a1a | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy findings gate open |
 | Saga-Orchestrator | tech/kafka-reliability | 53859d9 | origin/tech/kafka-reliability 53859d9 | Retry/DLT, @Version, timeout compensation, CI trigger | Да | PR #3 open | CI test/build/dependency-scan passed |
+| Saga-Orchestrator | fix/stage-1 | 3391db3 | origin/fix/stage-1 3391db3 | 3 local K8s/CI fix commits ahead of remote | Да | Feature branch updated | No direct main push |
 | Saga-Orchestrator | tech/security-sast | e755a75 | origin/tech/security-sast e755a75 | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy findings gate open |
 | Training-Servive | fix/internal-service-security | 0b1517f | origin/fix/internal-service-security 0b1517f | Actuator/Secrets/Kafka K8s/startup/Kafka persistence | Да | PR #2, CI success 46026922661 | No merge |
 | Training-Servive | tech/security-sast | e835f49 | origin/tech/security-sast e835f49 | CodeQL + Docker Gitleaks/Trivy | Да | PR #3 | Trivy findings gate open |
