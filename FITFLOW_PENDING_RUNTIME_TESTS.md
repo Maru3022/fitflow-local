@@ -110,3 +110,10 @@ k6 run ./load/fitflow-k6-smoke.js
 **Pending suite:** baseline, average, spike, stress, soak, recovery, Kafka rebalance, broker outage, microservice outage.
 
 **Success thresholds:** document p50/p95/p99, RPS, error rate, CPU/RAM/JVM/GC/Hikari/Kafka lag/recovery time. No threshold is prefilled as a pass before execution.
+
+## Инцидент секретов
+
+- Recommendation-Service accidental commit d0e03b05b76201f687a133f2548ffe0eb89af63b contained frontend/.env; PR #3 closed and branch deleted; clean PR #4 open.
+- The accidental file contained only public frontend API configuration by the checked key; no password/token/private-key key was found.
+- GitHub PR refs may preserve historical objects even after branch deletion.
+- Training_Notification historical spring.mail.password: verify account validity and rotate app password.
