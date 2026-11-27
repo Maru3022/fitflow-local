@@ -2,6 +2,7 @@
 diagnostics.txt
 failed-services.log
 *.log
+FITFLOW_SECURITY_INCIDENT_REPORT.md
 
 # Build and dependency output
 target/
