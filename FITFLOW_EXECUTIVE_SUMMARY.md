@@ -81,3 +81,4 @@ FitFlow продвинулся от статического аудита к р�
 - Recommendation PR #2 exact CI passed.
 - Direct Docker Trivy confirmed findings and uploaded SARIF.
 - Training_Notification Gitleaks confirmed one Git-history leak; remediation report is pending.
+  Historical key: `spring.mail.password`, commit `48e669253fcb621b8636e030488566de21145f8e`. Validity and SMTP account scope require operator verification and app-password rotation.

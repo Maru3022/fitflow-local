@@ -262,6 +262,10 @@ At final check no new workflow runs were observable for these exact SHAs. This m
 - Training and Kafka manifest fixes passed static kubeconform validation.
 - Direct Docker Trivy run in API_Gateway found findings and successfully uploaded SARIF while exit code remained 1.
 - Direct Docker Gitleaks in Training_Notification found 1 leak in git history; source location and remediation remain to be confirmed.
+  - Source: src/main/resources/application.properties
+  - Historical commit: 48e669253fcb621b8636e030488566de21145f8e
+  - Key: spring.mail.password
+  - Required: verify SMTP account/app password validity, revoke/rotate, update runtime secret, rerun Gitleaks.
 - Trains-Service PR #3 head `00e30af664d9b854c4bad5d8e832fbf775f21bb5`; exact CI run `46028836775` passed.
 - Saga PR #3 retargeted to main and trigger extended to `tech/**`/`fix/stage-1`; exact run `46029276411` passed test/build/dependency-scan, deploy/docker skipped.
 - Recommendation PR #2 exact CI passed.

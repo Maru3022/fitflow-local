@@ -35,6 +35,18 @@
 
 GitHub может сохранять unreachable objects некоторое время. Рекомендуется revoke/rotate credential, если он использовался как реальный secret.
 
+## Подтверждение инцидента frontend/.env
+
+- Full SHA: d0e03b05b76201f687a133f2548ffe0eb89af63b
+- Changed files: frontend/.env (added), frontend/Dockerfile, frontend/nginx.conf
+- The accidental .env contained only REACT_APP_API_URL with a local-frontend configuration value; no password/token/private-key category was found.
+- PR #3 remains closed and its remote branch was deleted.
+- PR #3 refs remain in GitHub pull-request namespace as historical objects; closing/deleting the branch does not guarantee object purge.
+- Clean PR #4 head: 15c7dc99fd7cad6bd44e5c6da77d45b18c04b002
+- Clean PR #4 changed files contain no actual .env file.
+- Added .gitignore and .dockerignore exclusions; frontend/.env.example uses a public placeholder.
+- The original local frontend/.env was preserved and now ignored by Git.
+
 ## Gitleaks Training_Notification
 
 - Rule: `generic-api-key`
