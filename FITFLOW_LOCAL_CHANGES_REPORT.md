@@ -69,3 +69,15 @@ GitHub может сохранять unreachable objects некоторое вр
 - Do not delete fitflow-local, observability or PostgreSQL/Elasticsearch/media volumes.
 - Review Docker Desktop VHDX/image cache externally before deleting.
 - Reclaim only explicit dangling integration images/build cache after owner confirmation.
+
+## Trivy остаток
+
+- API_Gateway: CRITICAL 6, HIGH 48, MEDIUM 72, LOW 11.
+- Recommendation-Service: CRITICAL 4, HIGH 18, MEDIUM 13, LOW 7.
+- Saga-Orchestrator: CRITICAL 14, HIGH 62, MEDIUM 77, LOW 15.
+- Training-Servive: CRITICAL 12, HIGH 45, MEDIUM 39, LOW 8.
+- Training-Nutrition: CRITICAL 16, HIGH 76, MEDIUM 99, LOW 17.
+- Training_Notification: CRITICAL 14, HIGH 56, MEDIUM 2, LOW 1.
+- Eureka-server and Trains-Service: no open Trivy alerts in code-scanning API at final check.
+
+These findings are dependency/system-package findings. Exact available fixed versions and compatibility require per-repository dependency review and CI verification.
