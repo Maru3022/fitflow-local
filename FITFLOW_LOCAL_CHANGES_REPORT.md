@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|---|---|
 | API_Gateway | fix/gateway-error-handling | 1e9b1c4 | origin/fix/gateway-error-handling 1e9b1c4 | Gateway trusted identity, error handling, CORS, K8s manifest | Да | PR #1, CI success run 46028304770 | Original dirty changes were represented/superseded in worktree |
 | Eureka-server | tech/security-sast | 187f581 | origin/tech/security-sast 187f581 | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy findings gate open |
-| Recommendation-Service | tech/nginx-hardening-clean | d7ebb88 | origin/tech/nginx-hardening-clean d7ebb88 | Nginx/Docker hardening | Да | PR #4 open | frontend/.env remains local/untracked |
+| Recommendation-Service | tech/nginx-hardening-clean | 15c7dc9 | origin/tech/nginx-hardening-clean 15c7dc9 | Nginx/Docker hardening + env/dockerignore prevention | Да | PR #4 open | frontend/.env remains local/ignored |
 | Recommendation-Service | tech/observability | 2ffe5ed | origin/tech/observability 2ffe5ed | Loki init, Prometheus network | Да | PR #2 open, CI success | No merge |
 | Recommendation-Service | tech/security-sast | 0c57a1a | origin/tech/security-sast 0c57a1a | CodeQL + Docker Gitleaks/Trivy | Да | PR #1 | Trivy findings gate open |
 | Saga-Orchestrator | tech/kafka-reliability | 53859d9 | origin/tech/kafka-reliability 53859d9 | Retry/DLT, @Version, timeout compensation, CI trigger | Да | PR #3 open | CI test/build/dependency-scan passed |
