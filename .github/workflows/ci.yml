@@ -47,12 +47,28 @@ jobs:
       - name: Verify Gateway trace reaches Jaeger through OTLP
         working-directory: integration/API_Gateway
         run: |
-          mvn -B -ntp -Dtest=OtelPropagationIntegrationTest \
-            -Dfitflow.otel.collector.endpoint=http://127.0.0.1:4318/v1/traces \
-            -Dfitflow.otel.jaeger.endpoint=http://127.0.0.1:16686 test
+          for attempt in 1 2 3; do
+            set +e
+            mvn -B -ntp -U -Dtest=OtelPropagationIntegrationTest \
+              -Dfitflow.otel.collector.endpoint=http://127.0.0.1:4318/v1/traces \
+              -Dfitflow.otel.jaeger.endpoint=http://127.0.0.1:16686 test 2>&1 | tee /tmp/maven-smoke.log
+            maven_status=${PIPESTATUS[0]}
+            set -e
+            if [ "$maven_status" -eq 0 ]; then
+              rm -f /tmp/maven-smoke.log
+              exit 0
+            fi
+            if ! grep -Eq 'Too Many Requests|status code: (429|5[0-9]{2})' /tmp/maven-smoke.log || [ "$attempt" -eq 3 ]; then
+              rm -f /tmp/maven-smoke.log
+              exit "$maven_status"
+            fi
+            sleep "$((attempt * 15))"
+          done
       - name: Scan Collector image for HIGH and CRITICAL vulnerabilities
+        if: always()
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
+        if: always()
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 jaegertracing/jaeger:2.23.0
       - name: Stop trace backend and collector
         if: always()
