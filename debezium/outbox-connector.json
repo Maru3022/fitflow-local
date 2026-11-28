@@ -1,0 +1,30 @@
+{
+  "name": "fitflow-outbox",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "debezium-postgres",
+    "database.port": "5432",
+    "database.user": "debezium_replication",
+    "database.password": "fitflow-local-placeholder",
+    "database.dbname": "saga_orchestrator",
+    "topic.prefix": "fitflow",
+    "plugin.name": "pgoutput",
+    "slot.name": "fitflow_outbox",
+    "publication.name": "dbz_outbox",
+    "table.include.list": "public.outbox_events",
+    "tombstones.on.delete": "false",
+    "heartbeat.interval.ms": "10000",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.table.field.event.id": "id",
+    "transforms.outbox.table.field.event.key": "aggregate_id",
+    "transforms.outbox.table.field.event.type": "event_type",
+    "transforms.outbox.table.field.event.payload": "payload",
+    "transforms.outbox.route.by.field": "aggregate_type",
+    "transforms.outbox.route.topic.replacement": "outbox.event.${routedByValue}",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
