@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+.env
+.env.*
+*.md
+*.log
+*.patch
+diagnostics.txt
+openapi.json
+browser-check.cjs
+browser-profile-verified.png
+node_modules
+target

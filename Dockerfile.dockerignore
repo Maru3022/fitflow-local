@@ -1,0 +1,10 @@
+.git
+.idea
+.qwen
+target
+**/target
+node_modules
+**/node_modules
+.env
+.env.*
+*.log

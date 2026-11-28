@@ -1,0 +1,24 @@
+.env
+diagnostics.txt
+failed-services.log
+*.log
+FITFLOW_SECURITY_INCIDENT_REPORT.md
+
+# Build and dependency output
+target/
+build/
+node_modules/
+
+# IDE and local tooling
+.idea/
+.docker-local/
+
+# Local persistent volume data
+data/
+.data/
+volumes/
+docker-data/
+postgres-data/
+redis-data/
+elastic-data/
+kafka-data/
