@@ -100,7 +100,7 @@
                                                ]
                                  },
                      "zipkin":  {
-                                    "image":  "openzipkin/zipkin:3.4",
+                                   "image":  "openzipkin/zipkin:3.6.1",
                                     "ports":  [
                                                   "127.0.0.1:9411:9411"
                                               ],
@@ -112,8 +112,27 @@
                                                                        "CMD-SHELL",
                                                                        "wget -q -O /dev/null http://localhost:9411/health"
                                                                    ]
-                                                      }
-                                },
+                                                     }
+                               },
+                     "otel-collector":  {
+                                            "image":  "otel/opentelemetry-collector-contrib:0.166.0",
+                                            "command":  [
+                                                            "--config=/etc/otelcol-contrib/config.yaml"
+                                                        ],
+                                            "ports":  [
+                                                          "127.0.0.1:4317:4317",
+                                                          "127.0.0.1:4318:4318",
+                                                          "127.0.0.1:13133:13133"
+                                                      ],
+                                            "volumes":  [
+                                                            "./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro"
+                                                        ],
+                                            "depends_on":  {
+                                                               "zipkin":  {
+                                                                              "condition":  "service_started"
+                                                                          }
+                                                           }
+                                        },
                      "eureka-server":  {
                                            "environment":  {
                                                                "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
@@ -161,8 +180,9 @@
                                                              "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                              "SPRING_DATA_REDIS_PORT":  "6379",
                                                              "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE":  "http://eureka-server:8761/eureka/",
-                                                             "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
-                                                             ,"MANAGEMENT_ZIPKIN_TRACING_ENDPOINT":  "http://zipkin:9411/api/v2/spans"
+                                                             "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true",
+                                                             "MANAGEMENT_OTLP_TRACING_ENDPOINT":  "http://otel-collector:4318/v1/traces",
+                                                             "MANAGEMENT_TRACING_SAMPLING_PROBABILITY":  "1.0"
                                                          },
                                          "ports":  [
                                                        "127.0.0.1:8075:8075"
@@ -177,7 +197,10 @@
                                                                       },
                                                             "eureka-server":  {
                                                                                   "condition":  "service_healthy"
-                                                                              }
+                                                                              },
+                                                            "otel-collector":  {
+                                                                                   "condition":  "service_started"
+                                                                               }
                                                         },
                                          "healthcheck":  {
                                                              "retries":  20,
@@ -470,6 +493,8 @@
                                                                         "OPENAI_API_KEY":  "${OPENAI_API_KEY:-local-disabled}",
                                                                         "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
                                                                         "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
+                                                                        "MANAGEMENT_OTLP_TRACING_ENDPOINT":  "http://otel-collector:4318/v1/traces",
+                                                                        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY":  "1.0",
                                                                         "EUREKA_CLIENT_REGISTER_WITH_EUREKA":  "true",
                                                                         "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                         "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/recommendation_db",
@@ -505,6 +530,9 @@
                                                                                  },
                                                                        "elasticsearch":  {
                                                                                              "condition":  "service_healthy"
+                                                                                         },
+                                                                       "otel-collector":  {
+                                                                                              "condition":  "service_started"
                                                                                          }
                                                                    },
                                                     "healthcheck":  {
