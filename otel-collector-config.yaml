@@ -15,8 +15,10 @@ processors:
     timeout: 5s
 
 exporters:
-  zipkin:
-    endpoint: http://zipkin:9411/api/v2/spans
+  otlp:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
 
 extensions:
   health_check:
@@ -28,4 +30,4 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [zipkin]
+      exporters: [otlp]

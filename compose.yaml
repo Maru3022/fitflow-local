@@ -99,21 +99,12 @@
                                                    "127.0.0.1:8025:8025"
                                                ]
                                  },
-                     "zipkin":  {
-                                   "image":  "openzipkin/zipkin:3.6.1",
+                     "jaeger":  {
+                                    "image":  "jaegertracing/jaeger:2.23.0",
                                     "ports":  [
-                                                  "127.0.0.1:9411:9411"
-                                              ],
-                                    "healthcheck":  {
-                                                          "retries":  20,
-                                                          "interval":  "10s",
-                                                          "timeout":  "5s",
-                                                          "test":  [
-                                                                       "CMD-SHELL",
-                                                                       "wget -q -O /dev/null http://localhost:9411/health"
-                                                                   ]
-                                                     }
-                               },
+                                                  "127.0.0.1:16686:16686"
+                                              ]
+                                },
                      "otel-collector":  {
                                             "image":  "otel/opentelemetry-collector-contrib:0.166.0",
                                             "command":  [
@@ -128,7 +119,7 @@
                                                             "./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro"
                                                         ],
                                             "depends_on":  {
-                                                               "zipkin":  {
+                                                               "jaeger":  {
                                                                               "condition":  "service_started"
                                                                           }
                                                            }
