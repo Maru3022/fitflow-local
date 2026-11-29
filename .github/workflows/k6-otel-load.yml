@@ -119,7 +119,7 @@ jobs:
             fi
             if [ -z "$services" ] || [ "$services" = " " ]; then
               if curl --fail --silent http://127.0.0.1:16686/api/v3/services > artifacts/jaeger-services-v3.json; then
-                services="$(python -c 'import json; d=json.load(open("artifacts/jaeger-services-v3.json")); print(" ".join(x.get("name", "") for x in d.get("services", [])))')"
+                services="$(python -c 'import json; d=json.load(open("artifacts/jaeger-services-v3.json")); print(" ".join(x if isinstance(x, str) else x.get("name", "") for x in d.get("services", [])))')"
               fi
             fi
             [ -n "$services" ] && break
@@ -135,7 +135,7 @@ jobs:
               pass
           try:
               v3 = json.load(open("artifacts/jaeger-services-v3.json", encoding="utf-8"))
-              services.extend(item.get("name", "") for item in v3.get("services", []))
+              services.extend(item if isinstance(item, str) else item.get("name", "") for item in v3.get("services", []))
           except (FileNotFoundError, json.JSONDecodeError):
               pass
           services = sorted(set(name for name in services if name))
@@ -262,3 +262,4 @@ jobs:
       - name: Stop isolated traced stack
         if: always()
         run: docker compose -f ../fitflow-local-otel/compose.yaml down --remove-orphans --timeout 10
+
