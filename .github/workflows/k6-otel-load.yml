@@ -38,12 +38,26 @@ jobs:
       - name: Checkout exact runtime and service revisions
         shell: bash
         run: |
-          git clone --depth 1 --branch tech/opentelemetry https://github.com/Maru3022/fitflow-local.git "$GITHUB_WORKSPACE/../fitflow-local-otel"
-          git clone --depth 1 --branch "$API_GATEWAY_REF" https://github.com/Maru3022/API_Gateway.git "$GITHUB_WORKSPACE/../API_Gateway"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Eureka-server.git "$GITHUB_WORKSPACE/../Eureka-server"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Training-Servive.git "$GITHUB_WORKSPACE/../Training-Servive"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Training-Nutrition.git "$GITHUB_WORKSPACE/../Training-Nutrition"
-          git clone --depth 1 --branch "$RECOMMENDATION_SERVICE_REF" https://github.com/Maru3022/Recommendation-Service.git "$GITHUB_WORKSPACE/../Recommendation-Service"
+          fetch_repo() {
+            local repo="$1"
+            local sha="$2"
+            local dir="$GITHUB_WORKSPACE/../$repo"
+            mkdir -p "$dir"
+            git -C "$dir" init
+            git -C "$dir" remote add origin "https://github.com/Maru3022/$repo.git"
+            git -C "$dir" fetch --depth 1 origin "$sha"
+            git -C "$dir" checkout FETCH_HEAD
+          }
+          mkdir -p "$GITHUB_WORKSPACE/../fitflow-local-otel"
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" init
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" remote add origin https://github.com/Maru3022/fitflow-local.git
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" fetch --depth 1 origin "$OTEL_RUNTIME_SHA"
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" checkout FETCH_HEAD
+          fetch_repo API_Gateway "$API_GATEWAY_SHA"
+          fetch_repo Eureka-server "$EUREKA_SERVER_SHA"
+          fetch_repo Training-Servive "$TRAINING_SERVICE_SHA"
+          fetch_repo Training-Nutrition "$TRAINING_NUTRITION_SHA"
+          fetch_repo Recommendation-Service "$RECOMMENDATION_SERVICE_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" rev-parse HEAD)" = "$OTEL_RUNTIME_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/../Eureka-server" rev-parse HEAD)" = "$EUREKA_SERVER_SHA"

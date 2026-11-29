@@ -49,11 +49,21 @@ jobs:
       - name: Checkout exact service sources used by Compose
         shell: bash
         run: |
-          git clone --depth 1 --branch "$API_GATEWAY_REF" https://github.com/Maru3022/API_Gateway.git "$GITHUB_WORKSPACE/../API_Gateway"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Eureka-server.git "$GITHUB_WORKSPACE/../Eureka-server"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Training-Servive.git "$GITHUB_WORKSPACE/../Training-Servive"
-          git clone --depth 1 --branch main https://github.com/Maru3022/Training-Nutrition.git "$GITHUB_WORKSPACE/../Training-Nutrition"
-          git clone --depth 1 --branch "$RECOMMENDATION_SERVICE_REF" https://github.com/Maru3022/Recommendation-Service.git "$GITHUB_WORKSPACE/../Recommendation-Service"
+          for repo in API_Gateway Eureka-server Training-Servive Training-Nutrition Recommendation-Service; do
+            mkdir -p "$GITHUB_WORKSPACE/../$repo"
+            git -C "$GITHUB_WORKSPACE/../$repo" init
+            git -C "$GITHUB_WORKSPACE/../$repo" remote add origin "https://github.com/Maru3022/$repo.git"
+          done
+          git -C "$GITHUB_WORKSPACE/../API_Gateway" fetch --depth 1 origin "$API_GATEWAY_SHA"
+          git -C "$GITHUB_WORKSPACE/../API_Gateway" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Eureka-server" fetch --depth 1 origin "$EUREKA_SERVER_SHA"
+          git -C "$GITHUB_WORKSPACE/../Eureka-server" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Training-Servive" fetch --depth 1 origin "$TRAINING_SERVICE_SHA"
+          git -C "$GITHUB_WORKSPACE/../Training-Servive" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Training-Nutrition" fetch --depth 1 origin "$TRAINING_NUTRITION_SHA"
+          git -C "$GITHUB_WORKSPACE/../Training-Nutrition" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Recommendation-Service" fetch --depth 1 origin "$RECOMMENDATION_SERVICE_SHA"
+          git -C "$GITHUB_WORKSPACE/../Recommendation-Service" checkout FETCH_HEAD
           test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/../Eureka-server" rev-parse HEAD)" = "$EUREKA_SERVER_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/../Training-Servive" rev-parse HEAD)" = "$TRAINING_SERVICE_SHA"
