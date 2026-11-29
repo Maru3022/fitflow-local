@@ -1,0 +1,101 @@
+name: k6 FitFlow smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'load/**'
+      - '.github/workflows/k6-smoke.yml'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Run a bounded profile against the isolated FitFlow stack
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+          - soak
+        default: smoke
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k6-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  runtime-smoke:
+    name: Real Gateway and auth smoke on isolated Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
+      JWT_SECRET: ci-placeholder-at-least-32-bytes
+      API_GATEWAY_SHA: 564dd075796f48724f8c0c589696ec13a76142da
+      EUREKA_SERVER_SHA: 13a8619e714d7c29f23924c6fa68b2fa36b9d8c5
+      TRAINING_SERVICE_SHA: a6ec114b031ec91d25d11637035b235585b8d611
+    steps:
+      - name: Checkout FitFlow local runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+
+      - name: Checkout exact service sources used by Compose
+        shell: bash
+        run: |
+          git clone --depth 1 --branch main https://github.com/Maru3022/API_Gateway.git "$GITHUB_WORKSPACE/../API_Gateway"
+          git clone --depth 1 --branch main https://github.com/Maru3022/Eureka-server.git "$GITHUB_WORKSPACE/../Eureka-server"
+          git clone --depth 1 --branch main https://github.com/Maru3022/Training-Servive.git "$GITHUB_WORKSPACE/../Training-Servive"
+          test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Eureka-server" rev-parse HEAD)" = "$EUREKA_SERVER_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Training-Servive" rev-parse HEAD)" = "$TRAINING_SERVICE_SHA"
+
+      - name: Validate Compose model
+        run: docker compose -f compose.yaml config --quiet
+
+      - name: Install checksum-verified k6
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz \
+            --output /tmp/k6-v2.4.0-linux-amd64.tar.gz
+          echo '5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  /tmp/k6-v2.4.0-linux-amd64.tar.gz' \
+            | sha256sum --check
+          tar -xzf /tmp/k6-v2.4.0-linux-amd64.tar.gz -C /tmp
+          sudo install /tmp/k6-v2.4.0-linux-amd64/k6 /usr/local/bin/k6
+          k6 version
+
+      - name: Start isolated API dependencies and services
+        run: docker compose -f compose.yaml up -d --build --wait --wait-timeout 600 postgres redis kafka eureka-server training-service api-gateway
+
+      - name: Verify Gateway readiness
+        run: curl --fail --retry 60 --retry-connrefused --retry-delay 2 http://127.0.0.1:8075/actuator/health/readiness
+
+      - name: Run low-volume k6 smoke and real auth workflow
+        run: |
+          mkdir -p artifacts
+          k6 run -e BASE_URL=http://127.0.0.1:8075 --summary-export=artifacts/gateway-smoke.json load/fitflow-k6-smoke.js
+          k6 run -e BASE_URL=http://127.0.0.1:8075 --summary-export=artifacts/auth-flow.json load/fitflow-k6-auth.js
+
+      - name: Run selected bounded read API profile when explicitly requested
+        if: github.event_name == 'workflow_dispatch' && inputs.scenario != 'smoke'
+        run: k6 run -e BASE_URL=http://127.0.0.1:8075 -e PROFILE=${{ inputs.scenario }} --summary-export=artifacts/read-api-${{ inputs.scenario }}.json load/read-api.js
+
+      - name: Upload measured k6 summaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-results-${{ github.run_id }}
+          path: artifacts/*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Capture service logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml logs --no-color --tail=100
+
+      - name: Stop isolated Compose services
+        if: always()
+        run: docker compose -f compose.yaml down --remove-orphans --timeout 10
