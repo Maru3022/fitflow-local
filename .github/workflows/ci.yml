@@ -23,6 +23,19 @@ jobs:
           INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
           JWT_SECRET: ci-placeholder-at-least-32-bytes
         run: docker compose -f compose.yaml config --quiet
+      - name: Validate Temporal Compose overlay
+        env:
+          TEMPORAL_DB_PASSWORD: ci-placeholder-temporal-password
+        run: docker compose -f compose.temporal.yml config --quiet
+      - name: Validate Debezium Compose overlay
+        env:
+          DEBEZIUM_POSTGRES_APP_PASSWORD: ci-placeholder-app-password
+          DEBEZIUM_POSTGRES_REPLICATION_PASSWORD: ci-placeholder-replication-password
+        run: docker compose -f compose.debezium.yml config --quiet
+      - name: Validate Debezium connector JSON
+        shell: pwsh
+        run: |
+          Get-Content -Raw debezium/outbox-connector.json | ConvertFrom-Json | Out-Null
       - name: Parse PowerShell scripts
         shell: pwsh
         run: |
