@@ -1,0 +1,9 @@
+diff --git a/src/main/java/com/example/recommendationservice/controller/PostController.java b/src/main/java/com/example/recommendationservice/controller/PostController.java
+--- a/src/main/java/com/example/recommendationservice/controller/PostController.java
++++ b/src/main/java/com/example/recommendationservice/controller/PostController.java
+@@ -35,1 +35,2 @@
+     private final PostService       postService;
++    private final com.example.recommendationservice.service.FeedService feedService;
+@@ -55,1 +56,2 @@
+         PostDoc post = postService.createPost(request);
++        feedService.invalidateCache(userId);

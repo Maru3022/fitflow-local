@@ -1,0 +1,12 @@
+diff --git a/frontend/src/services/ApiClient.js b/frontend/src/services/ApiClient.js
+--- a/frontend/src/services/ApiClient.js
++++ b/frontend/src/services/ApiClient.js
+@@ -70,1 +70,1 @@
+-  async trainings() { return (await api.get('/api/v1/trainings')).data; },
++  async trainings() { return (await api.get('/api/v1/trainings', { params: { sort: 'createdAt,desc' } })).data; },
+diff --git a/src/main/java/com/example/recommendationservice/controller/PostController.java b/src/main/java/com/example/recommendationservice/controller/PostController.java
+--- a/src/main/java/com/example/recommendationservice/controller/PostController.java
++++ b/src/main/java/com/example/recommendationservice/controller/PostController.java
+@@ -31,1 +31,1 @@
+-@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:8080"})
++@CrossOrigin(origins = {"http://localhost:3000", "http://localhost:8080", "http://localhost:5173"})
