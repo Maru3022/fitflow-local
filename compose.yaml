@@ -100,7 +100,11 @@
                                                ]
                                  },
                      "jaeger":  {
-                                    "image":  "jaegertracing/jaeger:2.23.0",
+                                    "image":  "fitflow-jaeger:2.23.0-local",
+                                    "build":  {
+                                                  "context":  ".",
+                                                  "dockerfile":  "Jaeger.Dockerfile"
+                                              },
                                     "ports":  [
                                                   "127.0.0.1:16686:16686"
                                               ]
