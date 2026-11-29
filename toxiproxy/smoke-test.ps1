@@ -32,9 +32,12 @@ function Invoke-Compose {
 function Invoke-ComposeOutput {
     param([Parameter(Mandatory)][string[]]$ComposeArguments)
 
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     $output = @(& docker @script:ComposePrefix @ComposeArguments 2>&1)
     $exitCode = $LASTEXITCODE
     $text = ($output | ForEach-Object { "$_" }) -join [Environment]::NewLine
+    $ErrorActionPreference = $previousErrorAction
     if ($exitCode -ne 0) {
         throw "Docker Compose failed ($exitCode): $($ComposeArguments -join ' ')`n$text"
     }
@@ -44,9 +47,12 @@ function Invoke-ComposeOutput {
 function Invoke-ComposeResult {
     param([Parameter(Mandatory)][string[]]$ComposeArguments)
 
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     $output = @(& docker @script:ComposePrefix @ComposeArguments 2>&1)
     $exitCode = $LASTEXITCODE
     $text = ($output | ForEach-Object { "$_" }) -join [Environment]::NewLine
+    $ErrorActionPreference = $previousErrorAction
     return [pscustomobject]@{ ExitCode = $exitCode; Output = $text }
 }
 
@@ -58,9 +64,11 @@ function Start-ComposeProcess {
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
-    foreach ($argument in ($script:ComposePrefix + $ComposeArguments)) {
-        [void]$startInfo.ArgumentList.Add($argument)
-    }
+    $allArguments = @($script:ComposePrefix + $ComposeArguments)
+    $startInfo.Arguments = ($allArguments | ForEach-Object {
+        $escaped = $_.Replace('"', '\"')
+        '"' + $escaped + '"'
+    }) -join ' '
 
     $process = [System.Diagnostics.Process]::new()
     $process.StartInfo = $startInfo
@@ -70,8 +78,8 @@ function Start-ComposeProcess {
 
     return [pscustomobject]@{
         Process = $process
-        StandardOutput = $process.StandardOutput.ReadToEndAsync()
-        StandardError = $process.StandardError.ReadToEndAsync()
+        StandardOutput = $process.StandardOutput
+        StandardError = $process.StandardError
         Arguments = $ComposeArguments
     }
 }
@@ -90,8 +98,8 @@ function Wait-ComposeProcess {
 
     $ComposeProcess.Process.WaitForExit()
     $output = @(
-        $ComposeProcess.StandardOutput.GetAwaiter().GetResult()
-        $ComposeProcess.StandardError.GetAwaiter().GetResult()
+        $ComposeProcess.StandardOutput.ReadToEnd()
+        $ComposeProcess.StandardError.ReadToEnd()
     ) -join [Environment]::NewLine
     return [pscustomobject]@{
         ExitCode = $ComposeProcess.Process.ExitCode
@@ -303,8 +311,12 @@ try {
     }
 
     $marker = [guid]::NewGuid().ToString('N')
-    $marker | & docker @script:ComposePrefix exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server toxiproxy:19092 --topic $topic
-    if ($LASTEXITCODE -ne 0) {
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $marker | & docker @script:ComposePrefix exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server toxiproxy:19092 --topic $topic 2>&1 | Out-Null
+    $producerExitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousErrorAction
+    if ($producerExitCode -ne 0) {
         throw 'Kafka could not publish the smoke-test record through Toxiproxy.'
     }
     $consumer = @(
