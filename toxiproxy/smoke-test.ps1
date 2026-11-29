@@ -50,6 +50,55 @@ function Invoke-ComposeResult {
     return [pscustomobject]@{ ExitCode = $exitCode; Output = $text }
 }
 
+function Start-ComposeProcess {
+    param([Parameter(Mandatory)][string[]]$ComposeArguments)
+
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = (Get-Command docker).Source
+    $startInfo.UseShellExecute = $false
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+    foreach ($argument in ($script:ComposePrefix + $ComposeArguments)) {
+        [void]$startInfo.ArgumentList.Add($argument)
+    }
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    if (-not $process.Start()) {
+        throw "Could not start Docker Compose: $($ComposeArguments -join ' ')"
+    }
+
+    return [pscustomobject]@{
+        Process = $process
+        StandardOutput = $process.StandardOutput.ReadToEndAsync()
+        StandardError = $process.StandardError.ReadToEndAsync()
+        Arguments = $ComposeArguments
+    }
+}
+
+function Wait-ComposeProcess {
+    param(
+        [Parameter(Mandatory)][pscustomobject]$ComposeProcess,
+        [Parameter(Mandatory)][int]$TimeoutSeconds
+    )
+
+    if (-not $ComposeProcess.Process.WaitForExit($TimeoutSeconds * 1000)) {
+        $ComposeProcess.Process.Kill()
+        $ComposeProcess.Process.WaitForExit()
+        throw "Docker Compose timed out: $($ComposeProcess.Arguments -join ' ')"
+    }
+
+    $ComposeProcess.Process.WaitForExit()
+    $output = @(
+        $ComposeProcess.StandardOutput.GetAwaiter().GetResult()
+        $ComposeProcess.StandardError.GetAwaiter().GetResult()
+    ) -join [Environment]::NewLine
+    return [pscustomobject]@{
+        ExitCode = $ComposeProcess.Process.ExitCode
+        Output = $output
+    }
+}
+
 function Add-Proxy {
     param(
         [Parameter(Mandatory)][string]$Name,
@@ -186,6 +235,7 @@ try {
     Write-Host "PostgreSQL downstream latency observed: $($stopwatch.ElapsedMilliseconds) ms."
 
     $requestId = [guid]::NewGuid().ToString('N')
+    $applicationName = 'toxiproxy-' + $requestId.Substring(0, 8)
     $createTable = 'CREATE TABLE IF NOT EXISTS toxiproxy_idempotency_smoke (request_id text PRIMARY KEY, payload text NOT NULL);'
     $deleteRequest = "DELETE FROM toxiproxy_idempotency_smoke WHERE request_id = '$requestId';"
     $insertRequest = "INSERT INTO toxiproxy_idempotency_smoke (request_id, payload) VALUES ('$requestId', 'committed') ON CONFLICT (request_id) DO NOTHING;"
@@ -193,19 +243,52 @@ try {
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $createTable))
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $deleteRequest))
 
-    Add-Toxic -Proxy 'fitflow-postgres' -Name 'drop-ack' -Type 'reset_peer' -Stream 'downstream' -Attributes @{ timeout = 0 }
-    $firstInsert = Invoke-ComposeResult -ComposeArguments ($pg + @('-c', $insertRequest))
-    Remove-Toxic -Proxy 'fitflow-postgres' -Name 'drop-ack'
-    if ($firstInsert.ExitCode -eq 0) {
-        throw 'The PostgreSQL response-reset toxic did not lose the acknowledgement.'
+    $pgDirect = @(
+        'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', 'postgres',
+        'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'postgres', '-p', '5432',
+        '-U', 'fitflow', '-d', 'postgres'
+    )
+    $pgAmbiguousRequest = @(
+        'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', '--env', "PGAPPNAME=$applicationName", 'postgres',
+        'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'toxiproxy', '-p', '15432',
+        '-U', 'fitflow', '-d', 'postgres', '-c',
+        "WITH delay AS MATERIALIZED (SELECT pg_sleep(15)) $insertRequest"
+    )
+    $ambiguousProcess = Start-ComposeProcess -ComposeArguments $pgAmbiguousRequest
+    $activityQuery = "SELECT count(*) FROM pg_stat_activity WHERE application_name = '$applicationName' AND state = 'active';"
+    $queryStarted = $false
+    for ($attempt = 0; $attempt -lt 80; $attempt++) {
+        if ($ambiguousProcess.Process.HasExited) {
+            $earlyResult = Wait-ComposeProcess -ComposeProcess $ambiguousProcess -TimeoutSeconds 1
+            throw "PostgreSQL idempotency request ended before fault injection: $($earlyResult.Output)"
+        }
+        $activeQueries = Invoke-ComposeOutput -ComposeArguments ($pgDirect + @('-A', '-t', '-c', $activityQuery))
+        if ($activeQueries.Trim() -eq '1') {
+            $queryStarted = $true
+            break
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    if (-not $queryStarted) {
+        $ambiguousProcess.Process.Kill()
+        $ambiguousProcess.Process.WaitForExit()
+        $null = Wait-ComposeProcess -ComposeProcess $ambiguousProcess -TimeoutSeconds 1
+        throw "PostgreSQL request did not enter its delayed statement: $applicationName"
     }
 
-    $countAfterLostAck = Invoke-ComposeOutput -ComposeArguments ($pg + @('-A', '-t', '-c', $countRequest))
+    Add-Toxic -Proxy 'fitflow-postgres' -Name 'drop-ack' -Type 'reset_peer' -Stream 'downstream' -Attributes @{ timeout = 0 }
+    $firstInsert = Wait-ComposeProcess -ComposeProcess $ambiguousProcess -TimeoutSeconds 30
+    Remove-Toxic -Proxy 'fitflow-postgres' -Name 'drop-ack'
+    if ($firstInsert.ExitCode -eq 0) {
+        throw "The PostgreSQL response-reset toxic did not lose the acknowledgement: $($firstInsert.Output)"
+    }
+
+    $countAfterLostAck = Invoke-ComposeOutput -ComposeArguments ($pgDirect + @('-A', '-t', '-c', $countRequest))
     if ($countAfterLostAck.Trim() -ne '1') {
         throw "PostgreSQL did not commit the write before the response was lost: $countAfterLostAck"
     }
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $insertRequest))
-    $countAfterRetry = Invoke-ComposeOutput -ComposeArguments ($pg + @('-A', '-t', '-c', $countRequest))
+    $countAfterRetry = Invoke-ComposeOutput -ComposeArguments ($pgDirect + @('-A', '-t', '-c', $countRequest))
     if ($countAfterRetry.Trim() -ne '1') {
         throw "Idempotent PostgreSQL retry created a duplicate: $countAfterRetry"
     }
