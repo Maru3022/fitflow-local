@@ -46,6 +46,7 @@ jobs:
         run: |
           timeout 60s bash -c 'until curl --fail --silent http://127.0.0.1:16686/ >/dev/null; do sleep 1; done'
           timeout 60s bash -c 'until curl --fail --silent http://127.0.0.1:13133/ >/dev/null; do sleep 1; done'
+          timeout 60s bash -c 'until curl --fail --silent http://127.0.0.1:8888/metrics | grep -q "^otelcol_process_uptime"; do sleep 1; done'
       - name: Verify Gateway trace reaches Jaeger through OTLP
         working-directory: integration/API_Gateway
         run: |
