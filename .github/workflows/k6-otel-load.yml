@@ -96,12 +96,37 @@ jobs:
       - name: Verify traces, Collector health, and Kafka consumer lag
         shell: bash
         run: |
-          sleep 15
+          sleep 45
           curl --fail --silent http://127.0.0.1:8888/metrics > artifacts/otel-collector-metrics.prom
-          curl --fail --silent http://127.0.0.1:16686/api/services > artifacts/jaeger-services.json
+          services=''
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent http://127.0.0.1:16686/api/services > artifacts/jaeger-services-v2.json; then
+              services="$(python -c 'import json; print(" ".join(json.load(open("artifacts/jaeger-services-v2.json")).get("data", [])))')"
+            fi
+            if [ -z "$services" ] || [ "$services" = " " ]; then
+              if curl --fail --silent http://127.0.0.1:16686/api/v3/services > artifacts/jaeger-services-v3.json; then
+                services="$(python -c 'import json; d=json.load(open("artifacts/jaeger-services-v3.json")); print(" ".join(x.get("name", "") for x in d.get("services", [])))')"
+              fi
+            fi
+            [ -n "$services" ] && break
+            sleep 5
+          done
           python - <<'PY'
           import json
-          services = json.load(open("artifacts/jaeger-services.json", encoding="utf-8"))["data"]
+          services = []
+          try:
+              v2 = json.load(open("artifacts/jaeger-services-v2.json", encoding="utf-8"))
+              services.extend(v2.get("data", []))
+          except (FileNotFoundError, json.JSONDecodeError):
+              pass
+          try:
+              v3 = json.load(open("artifacts/jaeger-services-v3.json", encoding="utf-8"))
+              services.extend(item.get("name", "") for item in v3.get("services", []))
+          except (FileNotFoundError, json.JSONDecodeError):
+              pass
+          services = sorted(set(name for name in services if name))
+          with open("artifacts/jaeger-services.json", "w", encoding="utf-8") as output:
+              json.dump({"data": services}, output)
           gateway = next((name for name in services if "gateway" in name.lower()), None)
           recommendation = next((name for name in services if "recommendation" in name.lower()), None)
           if not gateway or not recommendation:
