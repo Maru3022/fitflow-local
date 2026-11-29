@@ -22,3 +22,7 @@ postgres-data/
 redis-data/
 elastic-data/
 kafka-data/
+terraform.tfstate
+terraform.tfstate.backup
+.terraform/
+tfplan

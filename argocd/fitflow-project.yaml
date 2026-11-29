@@ -1,0 +1,15 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: fitflow
+  namespace: argocd
+spec:
+  description: FitFlow applications
+  sourceRepos:
+    - https://github.com/Maru3022/fitflow-local.git
+  destinations:
+    - namespace: fitflow
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

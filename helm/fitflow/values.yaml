@@ -1,0 +1,32 @@
+namespace: fitflow
+imagePullPolicy: IfNotPresent
+
+secret:
+  jwtSecret: ci-placeholder-at-least-32-bytes
+  internalGatewaySecret: ci-placeholder-at-least-32-bytes
+
+postgres:
+  enabled: true
+  image: postgres:16-alpine
+  storage: 1Gi
+  user: fitflow
+  password: fitflow-local
+  database: postgres
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+
+kafka:
+  enabled: true
+  image: apache/kafka:3.9.1
+
+services:
+  api-gateway:
+    image: fitflow-local-api-gateway
+    port: 8075
+    replicas: 1
+  training-service:
+    image: fitflow-local-training-service
+    port: 8085
+    replicas: 1
