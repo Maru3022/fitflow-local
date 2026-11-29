@@ -1,4 +1,4 @@
-FROM golang:1.27.0-alpine3.24 AS build
+FROM golang:1.27.3-alpine3.24 AS build
 
 ARG JAEGER_SOURCE_COMMIT=d723f91447f29a345c288f37eb8d1ce7807bc0be
 
