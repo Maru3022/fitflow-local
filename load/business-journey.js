@@ -139,9 +139,10 @@ export default function (users) {
     training_date: today,
     training_name: 'K6 disposable workout',
     training_status: 'PLANNED',
+    durationMinutes: 45,
     sets: [],
   }, 'training', 'POST /api/v1/trainings');
-  check(training, { 'training workflow accepts test record': r => r.status === 200 || r.status === 201 });
+  check(training, { 'training workflow accepts test record': r => r.status === 202 });
 
   const meal = post('/api/v1/meal-logs', {
     foodName: 'K6 disposable meal',
