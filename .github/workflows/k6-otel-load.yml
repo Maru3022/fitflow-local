@@ -23,7 +23,7 @@ jobs:
     env:
       INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
       JWT_SECRET: ci-placeholder-at-least-32-bytes
-      OTEL_RUNTIME_SHA: 68d80d6a67386c33e1fbc9b3291ef7a66c011009
+      OTEL_RUNTIME_SHA: 1856a661464541810fd9f18190fa486ace156280
       API_GATEWAY_SHA: 6200b78b9164b80d5da840957f20989a1564f85e
       API_GATEWAY_REF: tech/opentelemetry
       EUREKA_SERVER_SHA: 13a8619e714d7c29f23924c6fa68b2fa36b9d8c5
