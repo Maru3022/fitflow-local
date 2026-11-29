@@ -35,7 +35,8 @@ jobs:
     env:
       INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
       JWT_SECRET: ci-placeholder-at-least-32-bytes
-      API_GATEWAY_SHA: 564dd075796f48724f8c0c589696ec13a76142da
+      API_GATEWAY_REF: fix/user-keyed-rate-limit
+      API_GATEWAY_SHA: 062ee958b08c49b542fcb0d19fd39c811cee87e9
       EUREKA_SERVER_SHA: 13a8619e714d7c29f23924c6fa68b2fa36b9d8c5
       TRAINING_SERVICE_SHA: a6ec114b031ec91d25d11637035b235585b8d611
     steps:
@@ -45,7 +46,7 @@ jobs:
       - name: Checkout exact service sources used by Compose
         shell: bash
         run: |
-          git clone --depth 1 --branch main https://github.com/Maru3022/API_Gateway.git "$GITHUB_WORKSPACE/../API_Gateway"
+          git clone --depth 1 --branch "$API_GATEWAY_REF" https://github.com/Maru3022/API_Gateway.git "$GITHUB_WORKSPACE/../API_Gateway"
           git clone --depth 1 --branch main https://github.com/Maru3022/Eureka-server.git "$GITHUB_WORKSPACE/../Eureka-server"
           git clone --depth 1 --branch main https://github.com/Maru3022/Training-Servive.git "$GITHUB_WORKSPACE/../Training-Servive"
           test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
