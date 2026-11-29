@@ -22,6 +22,7 @@ jobs:
         env:
           INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
           JWT_SECRET: ci-placeholder-at-least-32-bytes
+          TOXIPROXY_AUTH_TOKEN: ci-placeholder-at-least-32-bytes
         run: |
           docker compose -f compose.yaml config --quiet
           docker compose -f compose.yaml -f compose.toxiproxy.yml config --quiet

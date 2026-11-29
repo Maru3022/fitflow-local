@@ -4,6 +4,8 @@ services:
     build:
       context: .
       dockerfile: toxiproxy/Dockerfile
+    environment:
+      TOXIPROXY_AUTH_TOKEN: ${TOXIPROXY_AUTH_TOKEN:?TOXIPROXY_AUTH_TOKEN must be set}
     ports:
       - "127.0.0.1::8474"
   postgres:

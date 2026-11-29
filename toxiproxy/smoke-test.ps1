@@ -8,7 +8,10 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 
 $env:JWT_SECRET = 'ci-placeholder-at-least-32-bytes'
 $env:INTERNAL_GATEWAY_SECRET = 'ci-placeholder-at-least-32-bytes'
+$env:TOXIPROXY_AUTH_TOKEN = [guid]::NewGuid().ToString('N')
 $script:ProjectName = 'fitflow-toxiproxy-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$script:ApiHeaders = @{ Authorization = "Bearer $env:TOXIPROXY_AUTH_TOKEN" }
+$script:ApiUserAgent = 'fitflow-toxiproxy-smoke-test'
 $script:ComposePrefix = @(
     'compose',
     '--project-name', $script:ProjectName,
@@ -60,7 +63,7 @@ function Add-Proxy {
         upstream = $Upstream
         enabled = $true
     } | ConvertTo-Json -Compress
-    Invoke-RestMethod -Uri "$api/proxies" -Method Post -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Uri "$api/proxies" -Method Post -ContentType 'application/json' -UserAgent $script:ApiUserAgent -Headers $script:ApiHeaders -Body $body | Out-Null
 }
 
 function Add-Toxic {
@@ -79,7 +82,7 @@ function Add-Toxic {
         toxicity = 1.0
         attributes = $Attributes
     } | ConvertTo-Json -Depth 5 -Compress
-    Invoke-RestMethod -Uri "$api/proxies/$Proxy/toxics" -Method Post -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Uri "$api/proxies/$Proxy/toxics" -Method Post -ContentType 'application/json' -UserAgent $script:ApiUserAgent -Headers $script:ApiHeaders -Body $body | Out-Null
 }
 
 function Remove-Toxic {
@@ -88,7 +91,7 @@ function Remove-Toxic {
         [Parameter(Mandatory)][string]$Name
     )
 
-    Invoke-RestMethod -Uri "$api/proxies/$Proxy/toxics/$Name" -Method Delete | Out-Null
+    Invoke-RestMethod -Uri "$api/proxies/$Proxy/toxics/$Name" -Method Delete -UserAgent $script:ApiUserAgent -Headers $script:ApiHeaders | Out-Null
 }
 
 function Set-ProxyEnabled {
@@ -98,7 +101,7 @@ function Set-ProxyEnabled {
     )
 
     $body = @{ enabled = $Enabled } | ConvertTo-Json -Compress
-    Invoke-RestMethod -Uri "$api/proxies/$Proxy" -Method Post -ContentType 'application/json' -Body $body | Out-Null
+    Invoke-RestMethod -Uri "$api/proxies/$Proxy" -Method Post -ContentType 'application/json' -UserAgent $script:ApiUserAgent -Headers $script:ApiHeaders -Body $body | Out-Null
 }
 
 function Assert-ExpectedFailure {
@@ -133,7 +136,7 @@ try {
     $lastApiError = 'no response received'
     for ($attempt = 0; $attempt -lt 30; $attempt++) {
         try {
-            $null = Invoke-RestMethod -Uri "$api/version" -TimeoutSec 2
+            $null = Invoke-RestMethod -Uri "$api/version" -TimeoutSec 2 -UserAgent $script:ApiUserAgent -Headers $script:ApiHeaders
             $apiReady = $true
             break
         } catch {
