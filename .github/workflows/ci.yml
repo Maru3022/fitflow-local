@@ -14,7 +14,7 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
@@ -22,10 +22,37 @@ jobs:
         env:
           INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
           JWT_SECRET: ci-placeholder-at-least-32-bytes
-        run: docker compose -f compose.yaml config --quiet
+          TOXIPROXY_AUTH_TOKEN: ci-placeholder-at-least-32-bytes
+        run: |
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.toxiproxy.yml config --quiet
       - name: Parse PowerShell scripts
         shell: pwsh
         run: |
           Get-ChildItem -Filter *.ps1 | ForEach-Object {
             [void][scriptblock]::Create((Get-Content -Raw -LiteralPath $_.FullName))
           }
+      - name: Run Toxiproxy fault and recovery integration test
+        shell: pwsh
+        run: ./toxiproxy/smoke-test.ps1
+  toxiproxy-image-security:
+    name: Toxiproxy image security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Build Toxiproxy from pinned upstream source with patched Go
+        run: docker build --file toxiproxy/Dockerfile --tag fitflow/toxiproxy:2.13.0-go1.27.3 .
+      - name: Scan Toxiproxy image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.69.2 image \
+              --image-src docker \
+              --scanners vuln \
+              --severity CRITICAL,HIGH \
+              --exit-code 1 \
+              fitflow/toxiproxy:2.13.0-go1.27.3
