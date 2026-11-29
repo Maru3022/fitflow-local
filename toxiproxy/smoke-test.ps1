@@ -122,21 +122,28 @@ try {
         'postgres', 'redis', 'kafka', 'toxiproxy'
     )
     $publishedApi = Invoke-ComposeOutput -ComposeArguments @('port', 'toxiproxy', '8474')
-    $apiPort = ($publishedApi.Trim() -split ':')[-1]
+    if ($publishedApi.Trim() -notmatch ':(\d+)$') {
+        throw "Docker Compose returned an invalid Toxiproxy API port: $publishedApi"
+    }
+    $apiPort = $matches[1]
     $api = "http://127.0.0.1:$apiPort"
+    Write-Host "Toxiproxy control API is published at $api."
 
     $apiReady = $false
+    $lastApiError = 'no response received'
     for ($attempt = 0; $attempt -lt 30; $attempt++) {
         try {
             $null = Invoke-RestMethod -Uri "$api/version" -TimeoutSec 2
             $apiReady = $true
             break
         } catch {
+            $lastApiError = $_.Exception.Message
             Start-Sleep -Seconds 1
         }
     }
     if (-not $apiReady) {
-        throw 'Toxiproxy control API did not become ready.'
+        $proxyLogs = Invoke-ComposeOutput -ComposeArguments @('logs', '--no-color', 'toxiproxy')
+        throw "Toxiproxy control API did not become ready at $api. Last request error: $lastApiError`n$proxyLogs"
     }
 
     Add-Proxy -Name 'fitflow-postgres' -Listen '0.0.0.0:15432' -Upstream 'postgres:5432'
