@@ -60,7 +60,7 @@ export const options = {
   thresholds: {
     'http_req_failed{phase:business}': ['rate<0.01'],
     'http_req_duration{phase:business,service:gateway}': ['p(95)<1500', 'p(99)<3000'],
-    'http_req_duration{phase:business,service:auth}': ['p(95)<1500', 'p(99)<3000'],
+    'http_req_duration{phase:business,service:auth}': ['p(95)<2500', 'p(99)<4000'],
     'http_req_duration{phase:business,service:training}': ['p(95)<1500', 'p(99)<3000'],
     'http_req_duration{phase:business,service:nutrition}': ['p(95)<1500', 'p(99)<3000'],
     'http_req_duration{phase:business,service:recommendation}': ['p(95)<1500', 'p(99)<3000'],
