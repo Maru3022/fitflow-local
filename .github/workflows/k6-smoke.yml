@@ -41,7 +41,7 @@ jobs:
       TRAINING_SERVICE_SHA: a6ec114b031ec91d25d11637035b235585b8d611
       TRAINING_NUTRITION_SHA: aee93a94dd097e502277324e01f9752a0d1cc97e
       RECOMMENDATION_SERVICE_REF: tech/s3-storage
-      RECOMMENDATION_SERVICE_SHA: b7588c5a0e8ff4f14a7e45bd0ecaacb9aad02abc
+      RECOMMENDATION_SERVICE_SHA: 898d80de7fa8a950bdddb990f4b9f2de2648e2f0
     steps:
       - name: Checkout FitFlow local runtime
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
