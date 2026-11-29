@@ -239,6 +239,7 @@ try {
     $createTable = 'CREATE TABLE IF NOT EXISTS toxiproxy_idempotency_smoke (request_id text PRIMARY KEY, payload text NOT NULL);'
     $deleteRequest = "DELETE FROM toxiproxy_idempotency_smoke WHERE request_id = '$requestId';"
     $insertRequest = "INSERT INTO toxiproxy_idempotency_smoke (request_id, payload) VALUES ('$requestId', 'committed') ON CONFLICT (request_id) DO NOTHING;"
+    $delayedInsert = "WITH delay AS MATERIALIZED (SELECT pg_sleep(15)) INSERT INTO toxiproxy_idempotency_smoke (request_id, payload) SELECT '$requestId', 'committed' FROM delay ON CONFLICT (request_id) DO NOTHING;"
     $countRequest = "SELECT count(*) FROM toxiproxy_idempotency_smoke WHERE request_id = '$requestId';"
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $createTable))
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $deleteRequest))
@@ -251,8 +252,7 @@ try {
     $pgAmbiguousRequest = @(
         'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', '--env', "PGAPPNAME=$applicationName", 'postgres',
         'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'toxiproxy', '-p', '15432',
-        '-U', 'fitflow', '-d', 'postgres', '-c',
-        "WITH delay AS MATERIALIZED (SELECT pg_sleep(15)) $insertRequest"
+        '-U', 'fitflow', '-d', 'postgres', '-c', $delayedInsert
     )
     $ambiguousProcess = Start-ComposeProcess -ComposeArguments $pgAmbiguousRequest
     $activityQuery = "SELECT count(*) FROM pg_stat_activity WHERE application_name = '$applicationName' AND state = 'active';"
