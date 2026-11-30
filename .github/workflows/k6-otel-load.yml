@@ -1,0 +1,265 @@
+name: k6 load with OpenTelemetry
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'load/business-journey.js'
+      - '.github/workflows/k6-otel-load.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k6-otel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  otel-load:
+    name: 20-VU business load with Collector and Jaeger
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
+      JWT_SECRET: ci-placeholder-at-least-32-bytes
+      OTEL_RUNTIME_SHA: ed386ffd1e5af0291196eb038ab7f760f47072a7
+      API_GATEWAY_SHA: 062ee958b08c49b542fcb0d19fd39c811cee87e9
+      API_GATEWAY_REF: fix/user-keyed-rate-limit
+      EUREKA_SERVER_SHA: 13a8619e714d7c29f23924c6fa68b2fa36b9d8c5
+      TRAINING_SERVICE_SHA: a6ec114b031ec91d25d11637035b235585b8d611
+      TRAINING_NUTRITION_SHA: aee93a94dd097e502277324e01f9752a0d1cc97e
+      RECOMMENDATION_SERVICE_SHA: 9cd60978ab9dd8d0e0d15877b9b50bdb60905428
+      RECOMMENDATION_SERVICE_REF: tech/opentelemetry
+    steps:
+      - name: Checkout k6 scenario branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+
+      - name: Checkout exact runtime and service revisions
+        shell: bash
+        run: |
+          fetch_repo() {
+            local repo="$1"
+            local sha="$2"
+            local dir="$GITHUB_WORKSPACE/../$repo"
+            mkdir -p "$dir"
+            git -C "$dir" init
+            git -C "$dir" remote add origin "https://github.com/Maru3022/$repo.git"
+            git -C "$dir" fetch --depth 1 origin "$sha"
+            git -C "$dir" checkout FETCH_HEAD
+          }
+          mkdir -p "$GITHUB_WORKSPACE/../fitflow-local-otel"
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" init
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" remote add origin https://github.com/Maru3022/fitflow-local.git
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" fetch --depth 1 origin "$OTEL_RUNTIME_SHA"
+          git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" checkout FETCH_HEAD
+          fetch_repo API_Gateway "$API_GATEWAY_SHA"
+          fetch_repo Eureka-server "$EUREKA_SERVER_SHA"
+          fetch_repo Training-Servive "$TRAINING_SERVICE_SHA"
+          fetch_repo Training-Nutrition "$TRAINING_NUTRITION_SHA"
+          fetch_repo Recommendation-Service "$RECOMMENDATION_SERVICE_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../fitflow-local-otel" rev-parse HEAD)" = "$OTEL_RUNTIME_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Eureka-server" rev-parse HEAD)" = "$EUREKA_SERVER_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Training-Servive" rev-parse HEAD)" = "$TRAINING_SERVICE_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Training-Nutrition" rev-parse HEAD)" = "$TRAINING_NUTRITION_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Recommendation-Service" rev-parse HEAD)" = "$RECOMMENDATION_SERVICE_SHA"
+
+      - name: Validate OpenTelemetry Compose model
+        run: docker compose -f ../fitflow-local-otel/compose.yaml config --quiet
+
+      - name: Install checksum-verified k6
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz \
+            --output /tmp/k6-v2.4.0-linux-amd64.tar.gz
+          echo '5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  /tmp/k6-v2.4.0-linux-amd64.tar.gz' \
+            | sha256sum --check
+          tar -xzf /tmp/k6-v2.4.0-linux-amd64.tar.gz -C /tmp
+          sudo install /tmp/k6-v2.4.0-linux-amd64/k6 /usr/local/bin/k6
+          k6 version
+
+      - name: Start isolated traced FitFlow services
+        run: |
+          docker compose -f ../fitflow-local-otel/compose.yaml up -d --build --wait --wait-timeout 600 \
+            postgres redis kafka elasticsearch jaeger otel-collector eureka-server \
+            training-service training-nutrition recommendation-service api-gateway
+
+      - name: Verify Gateway and Collector readiness
+        run: |
+          curl --fail --retry 60 --retry-connrefused --retry-delay 2 http://127.0.0.1:8075/actuator/health/readiness
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:13133/
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:8888/metrics | grep -q '^otelcol_process_uptime'
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:16686/
+
+      - name: Record exact source revisions
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          printf '{\n  "fitflowLocalK6": "%s",\n  "fitflowLocalOtelRuntime": "%s",\n  "apiGatewayOtel": "%s",\n  "eurekaServer": "%s",\n  "trainingService": "%s",\n  "trainingNutrition": "%s",\n  "recommendationServiceOtel": "%s"\n}\n' \
+            "$GITHUB_SHA" "$OTEL_RUNTIME_SHA" "$API_GATEWAY_SHA" "$EUREKA_SERVER_SHA" \
+            "$TRAINING_SERVICE_SHA" "$TRAINING_NUTRITION_SHA" "$RECOMMENDATION_SERVICE_SHA" \
+            > artifacts/source-revisions.json
+
+      - name: Run 20-VU cross-service business load
+        run: |
+          k6 run -e BASE_URL=http://127.0.0.1:8075 -e PROFILE=load \
+            --summary-export=artifacts/otel-business-load.json load/business-journey.js
+
+      - name: Verify traces, Collector health, and Kafka consumer lag
+        shell: bash
+        run: |
+          sleep 45
+          curl --fail --silent http://127.0.0.1:8888/metrics > artifacts/otel-collector-metrics.prom
+          services=''
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent http://127.0.0.1:16686/api/services > artifacts/jaeger-services-v2.json; then
+              services="$(python -c 'import json; print(" ".join(json.load(open("artifacts/jaeger-services-v2.json")).get("data", [])))')"
+            fi
+            if [ -z "$services" ] || [ "$services" = " " ]; then
+              if curl --fail --silent http://127.0.0.1:16686/api/v3/services > artifacts/jaeger-services-v3.json; then
+                services="$(python -c 'import json; d=json.load(open("artifacts/jaeger-services-v3.json")); print(" ".join(x if isinstance(x, str) else x.get("name", "") for x in d.get("services", [])))')"
+              fi
+            fi
+            [ -n "$services" ] && break
+            sleep 5
+          done
+          python - <<'PY'
+          import json
+          services = []
+          try:
+              v2 = json.load(open("artifacts/jaeger-services-v2.json", encoding="utf-8"))
+              services.extend(v2.get("data", []))
+          except (FileNotFoundError, json.JSONDecodeError):
+              pass
+          try:
+              v3 = json.load(open("artifacts/jaeger-services-v3.json", encoding="utf-8"))
+              services.extend(item if isinstance(item, str) else item.get("name", "") for item in v3.get("services", []))
+          except (FileNotFoundError, json.JSONDecodeError):
+              pass
+          services = sorted(set(name for name in services if name))
+          with open("artifacts/jaeger-services.json", "w", encoding="utf-8") as output:
+              json.dump({"data": services}, output)
+          gateway = next((name for name in services if "gateway" in name.lower()), None)
+          recommendation = next((name for name in services if "recommendation" in name.lower()), None)
+          if not gateway or not recommendation:
+              raise SystemExit(f"Jaeger lacks expected services; observed {services}")
+          with open("artifacts/jaeger-selected-services.json", "w", encoding="utf-8") as output:
+              json.dump({"gateway": gateway, "recommendation": recommendation}, output)
+          PY
+          gateway_service="$(python -c 'import json; print(json.load(open("artifacts/jaeger-selected-services.json"))["gateway"])')"
+          recommendation_service="$(python -c 'import json; print(json.load(open("artifacts/jaeger-selected-services.json"))["recommendation"])')"
+          curl --fail --silent --get --data-urlencode "service=$gateway_service" --data-urlencode "limit=10000" \
+            http://127.0.0.1:16686/api/traces > artifacts/gateway-traces.json
+          curl --fail --silent --get --data-urlencode "service=$recommendation_service" --data-urlencode "limit=10000" \
+            http://127.0.0.1:16686/api/traces > artifacts/recommendation-traces.json
+          python - <<'PY'
+          import json
+
+          gateway = json.load(open("artifacts/gateway-traces.json", encoding="utf-8"))["data"]
+          recommendation = json.load(open("artifacts/recommendation-traces.json", encoding="utf-8"))["data"]
+          if not gateway or not recommendation:
+              raise SystemExit(f"Expected load traces from both services; gateway={len(gateway)}, recommendation={len(recommendation)}")
+          linked = False
+          for trace in recommendation:
+              names = [process.get("serviceName", "").lower() for process in trace.get("processes", {}).values()]
+              if any("gateway" in name for name in names) and any("recommendation" in name for name in names):
+                  linked = True
+                  break
+          if not linked:
+              raise SystemExit("No recommendation trace contains both Gateway and Recommendation-Service spans")
+
+          metrics = open("artifacts/otel-collector-metrics.prom", encoding="utf-8").read().splitlines()
+          def metric_sum(name):
+              values = []
+              for line in metrics:
+                  metric, _, value = line.partition(" ")
+                  if metric == name or metric.startswith(name + "{") or metric == name + "_total" or metric.startswith(name + "_total{"):
+                      try:
+                          values.append(float(value))
+                      except ValueError:
+                          pass
+              return sum(values)
+
+          accepted = metric_sum("otelcol_receiver_accepted_spans")
+          sent = metric_sum("otelcol_exporter_sent_spans")
+          refused = metric_sum("otelcol_receiver_refused_spans")
+          send_failed = metric_sum("otelcol_exporter_send_failed_spans") + metric_sum("otelcol_exporter_enqueue_failed_spans")
+          queue_size = metric_sum("otelcol_exporter_queue_size")
+          if accepted <= 0 or sent <= 0:
+              raise SystemExit(f"Collector did not report accepted/sent traces: accepted={accepted}, sent={sent}")
+          if refused != 0 or send_failed != 0:
+              raise SystemExit(f"Collector rejected or failed to export spans: refused={refused}, failed={send_failed}")
+          if queue_size != 0:
+              raise SystemExit(f"Collector exporter queue did not drain after load: queue_size={queue_size}")
+
+          with open("artifacts/otel-verification.json", "w", encoding="utf-8") as output:
+              json.dump({
+                  "gatewayTraceCount": len(gateway),
+                  "recommendationTraceCount": len(recommendation),
+                  "crossServiceTraceFound": linked,
+                  "collectorAcceptedSpans": accepted,
+                  "collectorSentSpans": sent,
+                  "collectorRefusedSpans": refused,
+                  "collectorSendFailures": send_failed,
+                  "collectorQueueSizeAfterFlush": queue_size
+              }, output, indent=2)
+          PY
+          kafka_container="$(docker compose -f ../fitflow-local-otel/compose.yaml ps -q kafka)"
+          docker exec "$kafka_container" /opt/kafka/bin/kafka-consumer-groups.sh \
+            --bootstrap-server localhost:9092 --describe --all-groups > artifacts/kafka-consumer-lag.txt
+          if [ ! -s artifacts/kafka-consumer-lag.txt ]; then
+            echo 'No active consumer groups observed in this business workload.' > artifacts/kafka-consumer-lag.txt
+          fi
+          collector_container="$(docker compose -f ../fitflow-local-otel/compose.yaml ps -q otel-collector)"
+          jaeger_container="$(docker compose -f ../fitflow-local-otel/compose.yaml ps -q jaeger)"
+          docker stats --no-stream --format '{{.Name}} {{.CPUPerc}} {{.MemUsage}}' \
+            "$collector_container" "$jaeger_container" \
+            > artifacts/trace-container-resources.txt
+
+      - name: Publish measured load and tracing evidence
+        if: always() && hashFiles('artifacts/otel-business-load.json') != ''
+        shell: bash
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          data = json.load(open("artifacts/otel-business-load.json", encoding="utf-8"))["metrics"]
+          metrics = {
+              "Requests/s": data.get("http_reqs", {}).get("values", {}).get("rate"),
+              "Failed request rate": data.get("http_req_failed", {}).get("values", {}).get("rate"),
+              "p50 latency (ms)": data.get("http_req_duration", {}).get("values", {}).get("p(50)"),
+              "p95 latency (ms)": data.get("http_req_duration", {}).get("values", {}).get("p(95)"),
+              "p99 latency (ms)": data.get("http_req_duration", {}).get("values", {}).get("p(99)")
+          }
+          print("### 20-VU OpenTelemetry business load\n")
+          print("| Metric | Value |")
+          print("|---|---:|")
+          for key, value in metrics.items():
+              print(f"| {key} | {value if value is not None else 'not recorded'} |")
+          try:
+              evidence = json.load(open("artifacts/otel-verification.json", encoding="utf-8"))
+              print("\n### Trace and Collector evidence\n")
+              for key, value in evidence.items():
+                  print(f"- {key}: {value}")
+          except FileNotFoundError:
+              print("\nTrace/Collector verification did not complete; see workflow logs.")
+          PY
+
+      - name: Upload workload, trace, and Collector evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-otel-load-${{ github.run_id }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Capture service logs on failure
+        if: failure()
+        run: docker compose -f ../fitflow-local-otel/compose.yaml logs --no-color --tail=100
+
+      - name: Stop isolated traced stack
+        if: always()
+        run: docker compose -f ../fitflow-local-otel/compose.yaml down --remove-orphans --timeout 10
+

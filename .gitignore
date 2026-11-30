@@ -22,3 +22,12 @@ postgres-data/
 redis-data/
 elastic-data/
 kafka-data/
+
+# Terraform local state, plans, and downloaded providers
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+
+# Local worktrees and generated integration fixtures
+.fitflow-work/
