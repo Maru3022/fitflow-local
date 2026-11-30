@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+  namespace: fitflow-analytics
+  labels:
+    app: clickhouse
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8123
+      targetPort: 8123
+      protocol: TCP
+    - name: tcp
+      port: 9000
+      targetPort: 9000
+      protocol: TCP
+  selector:
+    app: clickhouse
+---
+# Internal headless service for ClickHouse client connections
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse-client
+  namespace: fitflow-analytics
+  labels:
+    app: clickhouse
+spec:
+  type: ClusterIP
+  ports:
+    - name: tcp-native
+      port: 9000
+      targetPort: 9000
+      protocol: TCP
+  selector:
+    app: clickhouse
