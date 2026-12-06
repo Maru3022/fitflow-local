@@ -155,7 +155,7 @@
                                                              "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
                                                              "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                              "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
-                                                             "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                             "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                              "SERVER_PORT":  "8075",
                                                              "SPRING_DATA_REDIS_HOST":  "redis",
                                                              "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
@@ -194,7 +194,7 @@
                                               "environment":  {
                                                                   "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
                                                                   "JWT_ACCESS_EXPIRATION":  "900000",
-                                                                  "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                  "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                   "JWT_REFRESH_EXPIRATION":  "604800000",
                                                                   "SPRING_DATASOURCE_USERNAME":  "fitflow",
                                                                   "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
@@ -245,7 +245,7 @@
                      "trains-service":  {
                                             "environment":  {
                                                                 "DB_URL":  "jdbc:postgresql://postgres:5432/trains_db",
-                                                                "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                 "DB_USERNAME":  "fitflow",
                                                                 "DB_PASSWORD":  "fitflow-local",
                                                                 "REDIS_HOST":  "redis",
@@ -304,7 +304,7 @@
                                                                     "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                     "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                     "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/nutrition_db",
-                                                                    "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                    "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                     "SPRING_DATA_REDIS_PORT":  "6379",
                                                                     "SPRING_DATA_REDIS_HOST":  "redis",
                                                                     "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
@@ -406,7 +406,7 @@
                      "saga-orchestrator":  {
                                                "environment":  {
                                                                    "POSTGRES_URL":  "jdbc:postgresql://postgres:5432/saga_orchestrator",
-                                                                   "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                   "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                    "POSTGRES_USER":  "fitflow",
                                                                    "POSTGRES_PASSWORD":  "fitflow-local",
                                                                    "REDIS_HOST":  "redis",
@@ -462,7 +462,7 @@
                                                     "environment":  {
                                                                         "SPRING_DATASOURCE_USERNAME":  "fitflow",
                                                                         "FITFLOW_EMBEDDINGS_ENABLED":  "false",
-                                                                        "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                        "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                         "EUREKA_CLIENT_FETCH_REGISTRY":  "true",
                                                                         "EUREKA_CLIENT_ENABLED":  "true",
                                                                         "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
