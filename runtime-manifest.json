@@ -33,10 +33,10 @@
     {
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
-      "branch": "tech/spring-boot-4-migration",
-      "sha": "a8b51960a406be4217e8577a2aad2ea9beb8a6bc",
+      "branch": "feat/boot4-eureka-compatible",
+      "sha": "859bcaa20c63b99eba9b9804f797ce286400860e",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
-      "contextDirectory": "Eureka-server-spring-boot-4-migration",
+      "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
       "springBoot": "4.0.10",
@@ -48,7 +48,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "feat/gateway-boot4-eureka-discovery",
-      "sha": "debd615dba1d217955b91c14913579bef327f242",
+      "sha": "b7434d899c98a20bcd3f650c935cb1a3ca55b26e",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -56,13 +56,13 @@
       "springBoot": "4.0.10",
       "springCloud": "2025.1.5",
       "java": "21",
-      "eurekaRole": "registry-fetching client; does not register itself"
+      "eurekaRole": "registering and registry-fetching client"
     },
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "b342cfb027fc8d349e30104a03c4ce993914510e",
+      "sha": "c0749d724135b95e25a526d0cf07b20dc96e0704",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -76,7 +76,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "8ee74946a6d4e9ee1aa4824772d59adde93f212d",
+      "sha": "665fc65f4f02175cfef7fa732f42b6976a7fed96",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -109,11 +109,11 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "dependency alignment committed; CI and runtime verification pending",
+    "status": "backend CI passed; Eureka and Gateway fixes are being re-verified; live runtime verification pending",
     "notes": [
-      "The Eureka server and all three Spring clients are aligned to the officially compatible Spring Boot 4.0 / Spring Cloud 2025.1 release trains. The exact patch versions are pinned; CI remains pending.",
-      "Gateway uses Eureka for registry fetch and lb:// routing but intentionally does not register itself. Training-Service and Trains-Service register and fetch the registry.",
-      "Isolated fake-registry tests exercise registration retries after temporary unavailability; live Eureka registration remains unverified until the dedicated runtime smoke.",
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Training and Trains CI passed on the pinned commits; Eureka and Gateway CI are being rerun after fixing Boot 4 APIs.",
+      "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides.",
+      "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; live Eureka registration remains unverified until the dedicated runtime smoke.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
     ]
   },
