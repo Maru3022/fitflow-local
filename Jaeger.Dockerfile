@@ -10,8 +10,14 @@ RUN git init /src \
     && test "$(git -C /src rev-parse HEAD)" = "${JAEGER_SOURCE_COMMIT}"
 
 WORKDIR /src
-RUN go mod edit -require=golang.org/x/net@v0.62.0 \
-    && go mod download golang.org/x/net@v0.62.0
+RUN go mod edit \
+        -require=golang.org/x/net@v0.62.0 \
+        -require=go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
+        -require=go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
+    && go mod download \
+        golang.org/x/net@v0.62.0 \
+        go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
+        go.opentelemetry.io/collector/config/confighttp@v1.71.0
 
 ENV CGO_ENABLED=0
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /jaeger-linux ./cmd/jaeger \
