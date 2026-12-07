@@ -18,8 +18,8 @@ services:
       dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
     environment:
       SPRING_APPLICATION_NAME: api-gateway
-      TRAINING_SERVICE_URI: lb://training-service
-      TRAINS_SERVICE_URI: lb://trains-service
+      TRAINING_SERVICE_URI: null
+      TRAINS_SERVICE_URI: null
       MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
       MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
