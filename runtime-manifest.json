@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "feat/observability-smoke-isolation",
-      "sha": "63381fc2fad2d3150a5e8d730880fd3e2ed1cbee",
+      "branch": "fix/loki-loopback-port-for-smoke",
+      "sha": "3b47a94d3fc477a2fd20bc63658d2dace063b509",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
     }
