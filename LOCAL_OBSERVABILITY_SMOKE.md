@@ -54,6 +54,14 @@ The preflight resolves all four service build contexts and the shared Dockerfile
 checks the Maven manifests, validates the unique volume names against the local
 Docker volume inventory, and starts no containers.
 
+The smoke overlay and instructions are a follow-up to FitFlow local-observability
+PR #8, not a change to it. Its service dependencies are:
+
+- Training-Service OTLP enablement: https://github.com/Maru3022/Training-Servive/pull/8
+- Trains-Service OTLP enablement: https://github.com/Maru3022/Trains-Service/pull/6
+- Recommendation observability network/volume isolation, stacked on its PR #16:
+  https://github.com/Maru3022/Recommendation-Service/pull/17
+
 ## Staged startup and checks
 
 Run commands from this repository root in PowerShell. Confirm that none of the
