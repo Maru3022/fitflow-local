@@ -3,12 +3,19 @@
 This is a staged, manual smoke plan, not a full Compose launch. It uses a fresh
 Compose project name for every run so PostgreSQL, Elasticsearch, and
 observability data are isolated from existing FitFlow volumes. Do not run it
-until resource headroom is sufficient; the latest assessment is in
-`LOCAL_OBSERVABILITY_SMOKE.md`'s resource section below.
+until a fresh resource preflight supports the expected runtime and build peaks.
+`runtime-manifest.json` pins repository branches/SHAs, images, required
+environment variables, compatibility notes, and every planned named volume.
+
+The root `.env.example` contains local-development settings and is not the
+smoke environment. Copy `.env.smoke.example` to `.env.smoke`, then replace all
+placeholder values with fresh values. The preflight rejects blank, placeholder,
+short, or reused secrets and never prints their values. Do not use these
+credentials outside the isolated local smoke.
 
 Create `.env.smoke` from `.env.smoke.example`, generate a new project ID and
-local-only random JWT, gateway, and Grafana secrets. This PowerShell snippet
-generates three distinct 256-bit values without printing them:
+local-only random JWT, gateway, PostgreSQL, and Grafana secrets. This PowerShell
+snippet generates four distinct 256-bit values without printing them:
 
 ```powershell
 Copy-Item .env.smoke.example .env.smoke
@@ -16,7 +23,7 @@ $project = "fitflow-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $secrets = @()
 try {
-    foreach ($i in 1..3) {
+    foreach ($i in 1..4) {
         $bytes = New-Object byte[] 32
         $rng.GetBytes($bytes)
         $secrets += [Convert]::ToBase64String($bytes)
@@ -30,7 +37,8 @@ $lines = $lines -replace '^SMOKE_PROJECT_NAME=.*', "SMOKE_PROJECT_NAME=$project"
 $lines = $lines -replace '^FITFLOW_NETWORK_NAME=.*', "FITFLOW_NETWORK_NAME=${project}_default"
 $lines = $lines -replace '^JWT_SECRET=.*', "JWT_SECRET=$($secrets[0])"
 $lines = $lines -replace '^INTERNAL_GATEWAY_SECRET=.*', "INTERNAL_GATEWAY_SECRET=$($secrets[1])"
-$lines = $lines -replace '^GRAFANA_ADMIN_PASSWORD=.*', "GRAFANA_ADMIN_PASSWORD=$($secrets[2])"
+$lines = $lines -replace '^SMOKE_POSTGRES_PASSWORD=.*', "SMOKE_POSTGRES_PASSWORD=$($secrets[2])"
+$lines = $lines -replace '^GRAFANA_ADMIN_PASSWORD=.*', "GRAFANA_ADMIN_PASSWORD=$($secrets[3])"
 Set-Content -LiteralPath .env.smoke -Value $lines -Encoding ascii
 Remove-Variable secrets, rng, lines
 ```
@@ -45,14 +53,20 @@ Before any start command, run:
 
 ```powershell
 .\Test-SmokeBuildContexts.ps1
-docker compose --env-file .env.smoke -f compose.yaml -f compose.smoke.yaml config --quiet
-$compose = @('--env-file', '.env.smoke', '-f', 'compose.yaml', '-f', 'compose.smoke.yaml')
 $project = (Get-Content .env.smoke | Where-Object { $_ -match '^SMOKE_PROJECT_NAME=' } | Select-Object -First 1).Split('=', 2)[1]
+docker compose --env-file .env.smoke -f compose.yaml -f compose.smoke.yaml config --quiet
+$recommendation = '..\Recommendation-runtime-smoke\docker-compose.observability.yml'
+docker compose --project-name $project --env-file .env.smoke -f $recommendation config --quiet
+$compose = @('--env-file', '.env.smoke', '-f', 'compose.yaml', '-f', 'compose.smoke.yaml')
 ```
 
-The preflight resolves all four service build contexts and the shared Dockerfile,
-checks the Maven manifests, validates the unique volume names against the local
-Docker volume inventory, and starts no containers.
+The preflight reads the manifest and verifies all build-context branches and
+exact SHAs, clean worktrees, Maven manifests, the shared Dockerfile checkout,
+Compose interpolation, and both Compose volume/network models. It rejects
+existing smoke-name collisions and any attempt to mount an existing FitFlow,
+audit, integration, or Recommendation volume. It starts no containers, creates
+no volumes, and builds or pulls no images. Keep both Compose config checks
+before any manual startup command.
 
 The smoke overlay and instructions are a follow-up to FitFlow local-observability
 PR #8, not a change to it. Its service dependencies are:
@@ -61,6 +75,37 @@ PR #8, not a change to it. Its service dependencies are:
 - Trains-Service OTLP enablement: https://github.com/Maru3022/Trains-Service/pull/6
 - Recommendation observability network/volume isolation, stacked on its PR #16:
   https://github.com/Maru3022/Recommendation-Service/pull/17
+
+The pinned Eureka checkout is
+`Maru3022/Eureka-server@tech/spring-boot-4-migration`,
+`a8b51960a406be4217e8577a2aad2ea9beb8a6bc` (Spring Boot 4.0.10 / Spring Cloud
+2025.1.5). The pinned Gateway client is Boot 3.5.14 / Cloud 2025.0.3. These are
+separate applications, but interoperability across these release trains has
+not been demonstrated. More importantly, the pinned Training-Service and
+Trains-Service POMs do not declare Eureka client dependencies; Compose
+`EUREKA_*` environment values do not prove registration. Treat service
+registration as blocked until dependencies are present and a live registry
+check succeeds. No service is automatically advanced to a newer main branch.
+
+## Planned volume inventory
+
+Every listed volume name is prefixed by the fresh smoke project ID. The
+preflight requires all seven names to be absent before startup and rejects
+mounts to the protected existing volume prefixes.
+
+| Volume name | Owner | Data | New per run |
+|---|---|---|---|
+| `<project>_postgres-data` | PostgreSQL | Smoke databases only | Yes |
+| `<project>_elastic-data` | Elasticsearch | Smoke indices only | Yes |
+| `<project>_media-data` | Recommendation-Service, not started by the selected stages | Uploads if explicitly started | Yes |
+| `<project>_loki-data` | Loki / loki-init | Smoke log chunks and index | Yes |
+| `<project>_prometheus-data` | Prometheus | Smoke time series | Yes |
+| `<project>_grafana-data` | Grafana | Smoke Grafana state | Yes |
+| `<project>_promtail-positions` | Promtail | Smoke log tail positions | Yes |
+
+Redis, Kafka, Jaeger, and the OTel Collector have no named persistent volume in
+these Compose models. None of the above map to `fitflow-local_*` or
+`recommendation-service_*`.
 
 ## Staged startup and checks
 
@@ -164,28 +209,78 @@ configured password file.
 
 ## Resource assessment
 
-Read-only snapshot captured on 2026-12-07; recheck immediately before a future
-smoke run:
+Most recent read-only snapshot, 2026-12-07 around 19:07 local:
 
-- Host RAM: 31.73 GiB total, 0.58 GiB free at the latest check.
-- Docker memory limit: 15.48 GiB. Five existing containers use about 4.2 GiB,
-  mostly the existing kind control plane (3.14 GiB) and Elasticsearch (0.87 GiB).
-- Disk free: C: 16.22 GiB, D: 514.58 GiB. Docker reports `/var/lib/docker` as
-  its root; the backing Windows drive was not independently identified.
-- Docker inventory: 24.16 GiB images, 19.69 GiB volumes, 20.22 GiB build cache.
-  No cleanup was run.
+- Host RAM: 31.73 GiB total, about 1.00 GiB free. This is insufficient to start the
+  smoke; no existing container was stopped.
+- Docker memory limit: 15.48 GiB. Five existing containers were running and
+  `docker stats --no-stream` showed about 4.17 GiB total, including the existing
+  kind control plane (3.16 GiB) and Elasticsearch (0.87 GiB).
+- Docker data root reports `/var/lib/docker` inside Docker Desktop's WSL VM. Its
+  backing virtual disk is
+  `C:\Users\user\AppData\Local\Docker\wsl\disk\docker_data.vhdx` (file length
+  58.29 GiB); C: had 16.20 GiB free. Docker's virtual filesystem did not expose
+  a separate `df` mount for `/var/lib/docker`, so C: free space is the
+  conservative host-side capacity signal.
+- D: had 514.58 GiB free. Docker inventory reported 24.16 GiB images, 19.68 GiB
+  volumes, and 20.22 GiB build cache. No cleanup was performed.
+- The previous 4-7 GiB runtime and 2-4 GiB build estimates, and the earlier
+  12 GiB RAM threshold, were planning assumptions, not measured requirements.
+  No safe minimum has been established. Measure service startup and build peaks
+  in an approved isolated run before adopting a fixed threshold.
 
-Planning estimate for the requested runtime (PostgreSQL, Redis, Kafka,
-Elasticsearch, Eureka, Gateway, Training, Trains, Jaeger/Collector and the four
-observability services) is roughly 4-7 GiB of additional steady-state memory,
-with another 2-4 GiB possible during Java/Go image builds. These are estimates,
-not enforced limits. Current free RAM is inadequate; defer the run until at
-least 12 GiB host RAM is free, Docker has at least 12 GiB of usable headroom
-after accounting for existing containers, and the backing Docker disk has
-space for image/build growth. The current Docker cap leaves about 11.3 GiB
-after observed container use, so it is borderline even before build peaks.
-Do not stop existing containers or prune images, build cache, or volumes to
-make room.
+## Exact repeat-preflight algorithm
+
+1. **Do not start, stop, build, pull, prune, or restart anything.** Capture the
+   read-only resource checklist above, including the backing C: free space.
+   If any required capacity is unknown or insufficient for the planned runtime
+   plus separate sequential builds, stop here.
+2. Verify each checkout is at the exact repository, branch, and SHA recorded
+   in `runtime-manifest.json`; do not fetch or advance any branch to `main`.
+   The manifest preflight also refuses dirty build contexts.
+3. If `.env.smoke` does not exist, create it from `.env.smoke.example`, generate
+   a unique `fitflow-smoke-<12 lowercase hex>` project ID and four independent
+   local secrets, and set `FITFLOW_NETWORK_NAME` to
+   `<project>_default`. Never display or commit the secret values.
+4. Run `.\Test-SmokeBuildContexts.ps1`. It runs only `docker compose config`,
+   resolves the build paths and pinned Git revisions, reads Docker volume and
+   network inventories, and verifies all declared/mounted volume names against
+   the manifest. It fails on collisions or any protected-volume attachment.
+5. Review the printed results and confirm the seven planned volume names are
+   all new and that `fitflow-local_*`, `fitflow-integration_*`, FitFlow audit,
+   and `recommendation-service_*` volumes are not mounted.
+6. Repeat `docker compose ... config --quiet` for both Compose models if any
+   input changed. This still does not start containers or create volumes.
+7. Leave the runtime stopped unless a later, separately approved run has
+   sufficient measured resource headroom. The current snapshot fails this
+   gate. A passing static preflight is not authorization to start services.
+
+### Repeatable read-only resource checklist
+
+Run immediately before considering the smoke. These commands do not start or
+stop containers and do not clean Docker data:
+
+```powershell
+$os = Get-CimInstance Win32_OperatingSystem
+[pscustomobject]@{
+    TotalRAMGiB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
+    FreeRAMGiB = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+}
+docker info --format 'DockerMemoryLimit={{.MemTotal}} Root={{.DockerRootDir}}'
+docker stats --no-stream
+docker ps --format 'table {{.Names}}`t{{.Image}}`t{{.Status}}'
+Get-PSDrive C,D -PSProvider FileSystem |
+    Select-Object Name,@{n='FreeGiB';e={[math]::Round($_.Free/1GB,2)}}
+Get-Item "$env:LOCALAPPDATA\Docker\wsl\disk\docker_data.vhdx" |
+    Select-Object FullName,Length
+docker system df
+```
+
+Budget RAM against the currently running workloads plus measured peak runtime
+startup; separately budget sequential image builds (never build all services
+simultaneously). Budget disk against C: free space because that drive backs the
+Docker VHDX. If either budget is unknown or insufficient, stop at preflight.
+Never stop unrelated containers or prune images, cache, or volumes to make room.
 
 ## Scope and known limits
 

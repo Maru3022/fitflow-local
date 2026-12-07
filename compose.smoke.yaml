@@ -1,12 +1,18 @@
 name: ${SMOKE_PROJECT_NAME:?Set a unique fitflow-smoke-<12 hex> project name}
 
 services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${SMOKE_POSTGRES_PASSWORD:?Set a unique SMOKE_POSTGRES_PASSWORD in .env.smoke}
+
   eureka-server:
+    image: ${SMOKE_PROJECT_NAME}-eureka-server
     build:
       context: ${FITFLOW_EUREKA_CONTEXT:?Set FITFLOW_EUREKA_CONTEXT in .env.smoke}
       dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
 
   api-gateway:
+    image: ${SMOKE_PROJECT_NAME}-api-gateway
     build:
       context: ${FITFLOW_GATEWAY_CONTEXT:?Set FITFLOW_GATEWAY_CONTEXT in .env.smoke}
       dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
@@ -17,20 +23,25 @@ services:
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
 
   training-service:
+    image: ${SMOKE_PROJECT_NAME}-training-service
     build:
       context: ${FITFLOW_TRAINING_CONTEXT:?Set FITFLOW_TRAINING_CONTEXT in .env.smoke}
       dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
     environment:
+      SPRING_DATASOURCE_PASSWORD: ${SMOKE_POSTGRES_PASSWORD:?Set a unique SMOKE_POSTGRES_PASSWORD in .env.smoke}
       SPRING_APPLICATION_NAME: training-service
       MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
       MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
 
   trains-service:
+    image: ${SMOKE_PROJECT_NAME}-trains-service
     build:
       context: ${FITFLOW_TRAINS_CONTEXT:?Set FITFLOW_TRAINS_CONTEXT in .env.smoke}
       dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
     environment:
+      DB_PASSWORD: ${SMOKE_POSTGRES_PASSWORD:?Set a unique SMOKE_POSTGRES_PASSWORD in .env.smoke}
+      SPRING_DATASOURCE_PASSWORD: ${SMOKE_POSTGRES_PASSWORD:?Set a unique SMOKE_POSTGRES_PASSWORD in .env.smoke}
       SPRING_APPLICATION_NAME: trains-service
       MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
       MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
