@@ -47,42 +47,44 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "tech/opentelemetry",
-      "sha": "6200b78b9164b80d5da840957f20989a1564f85e",
+      "branch": "feat/gateway-boot4-eureka-discovery",
+      "sha": "341655a08362b503818be93a1077f862bd51797c",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
-      "contextDirectory": "API_Gateway-opentelemetry",
+      "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.14",
-      "springCloud": "2025.0.3",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "21",
-      "eurekaRole": "client"
+      "eurekaRole": "registry-fetching client; does not register itself"
     },
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "feat/training-otlp-tracing",
-      "sha": "165cbaaec067da5a53f2ed06ccbf863dbd2343b1",
+      "branch": "feat/training-boot4-eureka-discovery",
+      "sha": "cf64619525b2607bc430699f72c45110f71c940a",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
-      "contextDirectory": "Training-Service-otlp",
+      "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.0",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "17",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "registering and registry-fetching client"
     },
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "feat/trains-otlp-tracing",
-      "sha": "98054815a5cbe7150a13b8edde0241304c38ee37",
+      "branch": "feat/trains-boot4-eureka-discovery",
+      "sha": "6129ead6d139dec02e830ead71f2ab98ecd2ee55",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
-      "contextDirectory": "Trains-Service-otlp",
+      "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.4.2",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "21",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "registering and registry-fetching client"
     }
   ],
   "fixedImages": [
@@ -107,11 +109,12 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "not-live-verified",
+    "status": "dependency alignment committed; CI and runtime verification pending",
     "notes": [
-      "Eureka server is Spring Boot 4.0.10 / Spring Cloud 2025.1.5; Gateway's Eureka client is Boot 3.5.14 / Cloud 2025.0.3. They are separate applications and communicate over the Eureka HTTP API, but cross-release-train interoperability has not been demonstrated.",
-      "Training-Service and Trains-Service POMs at the pinned SHAs do not declare a Spring Cloud Eureka client dependency. Their Compose EUREKA_* settings alone do not establish client registration; registration must not be expected until the dependency is present and verified.",
-      "The three gateway/training/trains builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
+      "The Eureka server and all three Spring clients are aligned to the officially compatible Spring Boot 4.0 / Spring Cloud 2025.1 release trains. The exact patch versions are pinned; CI remains pending.",
+      "Gateway uses Eureka for registry fetch and lb:// routing but intentionally does not register itself. Training-Service and Trains-Service register and fetch the registry.",
+      "Isolated fake-registry tests exercise registration retries after temporary unavailability; live Eureka registration remains unverified until the dedicated runtime smoke.",
+      "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
     ]
   },
   "resourcePolicy": {
