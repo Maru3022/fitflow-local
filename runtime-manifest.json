@@ -48,7 +48,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "feat/gateway-boot4-eureka-discovery",
-      "sha": "b7434d899c98a20bcd3f650c935cb1a3ca55b26e",
+      "sha": "97612ff83deb70413d62f5adf1c3776f342d18e0",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -62,7 +62,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "c0749d724135b95e25a526d0cf07b20dc96e0704",
+      "sha": "f369a2e85181cf451ca3a2bd214faba86a241d5b",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -76,7 +76,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "665fc65f4f02175cfef7fa732f42b6976a7fed96",
+      "sha": "d46f9c0f9e1a5d987fba7e944ed45d84686e46e0",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -109,10 +109,10 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "all service CI and Gateway-to-Jaeger CI passed; full local service smoke pending",
+    "status": "CI for latest Kubernetes discovery endpoint revisions pending; full local service smoke pending",
     "notes": [
-      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. CI passed on all four exact service commits, and FitFlow CI verified Gateway trace export through the OTLP Collector into Jaeger.",
-      "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides.",
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Prior service CI passed; CI is pending for the latest Kubernetes registry DNS updates.",
+      "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
       "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
     ]
