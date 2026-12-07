@@ -34,7 +34,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "feat/boot4-eureka-compatible",
-      "sha": "859bcaa20c63b99eba9b9804f797ce286400860e",
+      "sha": "c5e45ea5a504f944b4b167cb0980cff61171b26a",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -109,9 +109,9 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "backend CI passed; Eureka and Gateway fixes are being re-verified; live runtime verification pending",
+    "status": "backend and Gateway CI passed; Eureka CI rerun pending; live runtime verification pending",
     "notes": [
-      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Training and Trains CI passed on the pinned commits; Eureka and Gateway CI are being rerun after fixing Boot 4 APIs.",
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Training, Trains, and Gateway CI passed on the pinned commits; Eureka CI is rerunning after Boot 4 test-client migration.",
       "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides.",
       "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; live Eureka registration remains unverified until the dedicated runtime smoke.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
