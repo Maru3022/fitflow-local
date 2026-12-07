@@ -34,7 +34,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "feat/boot4-eureka-compatible",
-      "sha": "c5e45ea5a504f944b4b167cb0980cff61171b26a",
+      "sha": "3c449e4dd8102ef507923f1c700cb184c78c437d",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -48,7 +48,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "feat/gateway-boot4-eureka-discovery",
-      "sha": "97612ff83deb70413d62f5adf1c3776f342d18e0",
+      "sha": "49316e41d97fa90835b6299e15c9d3778316b3d1",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -62,7 +62,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "f369a2e85181cf451ca3a2bd214faba86a241d5b",
+      "sha": "56fdb43260873e3cb9ce54b899861c0f782bf74e",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -76,7 +76,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "d46f9c0f9e1a5d987fba7e944ed45d84686e46e0",
+      "sha": "e1abb07f148f39ca1a8dd19cd34bd7c94d095002",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -109,9 +109,9 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "CI passed on exact pinned SHAs; live Eureka-to-backend smoke pending",
+    "status": "Dependency convergence fixes and real Eureka runtime verification in progress",
     "notes": [
-      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Service CI passed on the pinned commits; FitFlow CI verified the Compose model, Gateway trace export through OTLP Collector into Jaeger, and isolated PostgreSQL backup/restore.",
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Dependency-tree analysis identified conflicting legacy Eureka transitive versions; the service POMs now align those versions and pending CI rechecks convergence.",
       "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
       "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
