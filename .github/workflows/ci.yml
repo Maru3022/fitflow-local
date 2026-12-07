@@ -257,11 +257,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      E2E_POSTGRES_PASSWORD: e2e-only-postgres-password
-      E2E_JWT_SECRET: e2e-only-signing-key-with-at-least-32-bytes
-      E2E_INTERNAL_GATEWAY_SECRET: e2e-only-internal-gateway-secret
       GRAFANA_ADMIN_USER: fitflow-ci
-      GRAFANA_ADMIN_PASSWORD: e2e-only-grafana-password
       OBSERVABILITY_PROJECT_NAME: fitflow-observability-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout FitFlow manifest and Compose files
@@ -272,6 +268,15 @@ jobs:
           set -euo pipefail
           suffix="$(printf '%s' "${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}" | sha256sum | cut -c1-12)"
           echo "E2E_PROJECT_NAME=fitflow-smoke-${suffix}" >> "$GITHUB_ENV"
+      - name: Generate masked ephemeral smoke credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in E2E_POSTGRES_PASSWORD E2E_JWT_SECRET E2E_INTERNAL_GATEWAY_SECRET GRAFANA_ADMIN_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - name: Read pinned service revisions
         id: pins
         run: |
@@ -392,6 +397,11 @@ jobs:
           export FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default"
           cleanup() {
             result=$?
+            if [ "$result" -ne 0 ]; then
+              echo "Isolated runtime failed; sanitized application logs follow:"
+              "${compose[@]}" ps --all || true
+              "${compose[@]}" logs --no-color --tail 50 || true
+            fi
             "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
             docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-after-e2e.txt"
