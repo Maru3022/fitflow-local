@@ -109,9 +109,9 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "CI for latest Kubernetes discovery endpoint revisions pending; full local service smoke pending",
+    "status": "CI passed on exact pinned SHAs; live Eureka-to-backend smoke pending",
     "notes": [
-      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Prior service CI passed; CI is pending for the latest Kubernetes registry DNS updates.",
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Service CI passed on the pinned commits; FitFlow CI verified the Compose model, Gateway trace export through OTLP Collector into Jaeger, and isolated PostgreSQL backup/restore.",
       "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
       "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
