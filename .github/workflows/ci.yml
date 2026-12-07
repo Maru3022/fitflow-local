@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main]
+    branches: [main, tech/opentelemetry]
   push:
     branches: [main]
   workflow_dispatch:
@@ -81,4 +81,65 @@ jobs:
         run: |
           Get-ChildItem -Filter *.ps1 | ForEach-Object {
             [void][scriptblock]::Create((Get-Content -Raw -LiteralPath $_.FullName))
+          }
+      - name: Start isolated PostgreSQL backup test
+        run: |
+          docker run --detach --name fitflow-postgres-backup-ci --tmpfs /var/lib/postgresql/data:rw,size=256m --env POSTGRES_USER=fitflow --env POSTGRES_PASSWORD=ci-placeholder postgres:16-alpine
+      - name: Verify PostgreSQL backup and restore
+        shell: pwsh
+        run: |
+          $container = 'fitflow-postgres-backup-ci'
+          $ready = $false
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            docker exec $container pg_isready -U fitflow -d postgres *> $null
+            if ($LASTEXITCODE -eq 0) {
+              $ready = $true
+              break
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $ready) { throw 'Isolated PostgreSQL did not become ready.' }
+
+          docker exec $container createdb -U fitflow fitflow_backup_fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create backup fixture database.' }
+          docker exec $container psql -X -v ON_ERROR_STOP=1 -U fitflow -d fitflow_backup_fixture `
+            -c "CREATE TABLE backup_probe (id integer PRIMARY KEY, value text NOT NULL); INSERT INTO backup_probe VALUES (1, 'recovery-ok');"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not seed backup fixture database.' }
+
+          $backupDirectory = Join-Path $env:RUNNER_TEMP 'fitflow-postgres-backups'
+          & pwsh -NoLogo -NoProfile -File ./backup-postgres.ps1 `
+            -PostgresContainer $container `
+            -Database fitflow_backup_fixture `
+            -DatabaseUser fitflow `
+            -OutputDirectory $backupDirectory
+          if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL backup script failed.' }
+          $backup = Get-ChildItem -LiteralPath $backupDirectory -Filter 'fitflow_backup_fixture_*.dump' |
+            Select-Object -First 1
+          if (-not $backup) { throw 'Backup archive was not created.' }
+
+          & pwsh -NoLogo -NoProfile -File ./restore-postgres.ps1 `
+            -PostgresContainer $container `
+            -DatabaseUser fitflow `
+            -TargetDatabase fitflow_restore_ci `
+            -BackupFile $backup.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'PostgreSQL restore script failed.' }
+          $value = docker exec $container psql -X -U fitflow -d fitflow_restore_ci -Atqc 'SELECT value FROM backup_probe WHERE id = 1'
+          if ($LASTEXITCODE -ne 0 -or $value -ne 'recovery-ok') {
+            throw 'Restored fixture data did not match the source snapshot.'
+          }
+
+          & pwsh -NoLogo -NoProfile -File ./restore-postgres.ps1 `
+            -PostgresContainer $container `
+            -DatabaseUser fitflow `
+            -TargetDatabase fitflow_restore_ci `
+            -BackupFile $backup.FullName
+          if ($LASTEXITCODE -eq 0) { throw 'Restore unexpectedly overwrote an existing target database.' }
+      - name: Stop isolated PostgreSQL backup test
+        if: always()
+        shell: pwsh
+        run: |
+          $running = docker ps -q --filter 'name=^fitflow-postgres-backup-ci$'
+          if ($running) {
+            docker stop fitflow-postgres-backup-ci
+            if ($LASTEXITCODE -ne 0) { throw 'Could not stop the isolated PostgreSQL test container.' }
           }
