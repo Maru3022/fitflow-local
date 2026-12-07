@@ -342,7 +342,7 @@ jobs:
             if [ "$result" -ne 0 ]; then
               "${compose[@]}" logs --no-color || true
             fi
-            "${compose[@]}" down --remove-orphans --timeout 5 || true
+            "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
             docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-after-e2e.txt"
             if ! diff -u "$RUNNER_TEMP/volumes-before-e2e.txt" "$RUNNER_TEMP/volumes-after-e2e.txt"; then
               echo "The E2E run changed the Docker named-volume set." >&2
@@ -453,6 +453,7 @@ jobs:
           jwt=$(cat "$RUNNER_TEMP/e2e.jwt")
           echo "::add-mask::$jwt"
 
+          wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
             --write-out '%{http_code}' --connect-timeout 2 --max-time 20 \
             -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/exercises)
@@ -463,6 +464,7 @@ jobs:
           }
           echo "Gateway -> Training-Service /api/v1/exercises returned HTTP 200"
 
+          wait_for_up_route /api/v1/plans
           trains_status=$(curl --silent --output "$RUNNER_TEMP/trains-response.json" \
             --write-out '%{http_code}' --connect-timeout 2 --max-time 20 \
             -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/plans)
@@ -498,4 +500,4 @@ jobs:
           wait_for_up_route /api/v1/exercises
       - name: Cleanup isolated Eureka E2E containers
         if: always()
-        run: docker compose -f compose.eureka-e2e.yaml down --remove-orphans --timeout 5
+        run: docker compose -f compose.eureka-e2e.yaml down --remove-orphans --volumes --timeout 5
