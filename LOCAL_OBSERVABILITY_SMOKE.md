@@ -1,58 +1,99 @@
 # Local runtime and observability smoke plan
 
-This is a staged, manual smoke plan. It does not start the full Compose project.
-Run it only after checking available memory, disk space, and the ownership of
-currently running Docker containers. The latest check during preparation showed
-about 1.49 GiB of free RAM, which is not sufficient to start this plan.
+This is a staged, manual smoke plan, not a full Compose launch. It uses a fresh
+Compose project name for every run so PostgreSQL, Elasticsearch, and
+observability data are isolated from existing FitFlow volumes. Do not run it
+until resource headroom is sufficient; the latest assessment is in
+`LOCAL_OBSERVABILITY_SMOKE.md`'s resource section below.
 
-The observability overlay is in the Recommendation-Service checkout at
-`docker-compose.observability.yml`. It joins the `fitflow-local_default` Docker
-network created by this Compose project. Configure its required Grafana
-credentials as described in that checkout's observability guide before starting
-the overlay.
+Create `.env.smoke` from `.env.smoke.example`, generate a new project ID and
+local-only random JWT, gateway, and Grafana secrets. This PowerShell snippet
+generates three distinct 256-bit values without printing them:
 
-Before attempting startup, verify that this worktree has the sibling source
-directories referenced by `compose.yaml` build contexts (for example
-`../API_Gateway` and `../Training-Servive`) and the shared Dockerfile path. The
-current `D:\FitFlowWorktrees` layout does not contain those exact sibling paths,
-so image builds from this worktree are presently blocked. Do not copy or move
-other worktrees to work around this; use an existing checkout layout that
-resolves these paths or fix build-context portability in a separately scoped
-change.
+```powershell
+Copy-Item .env.smoke.example .env.smoke
+$project = "fitflow-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$secrets = @()
+try {
+    foreach ($i in 1..3) {
+        $bytes = New-Object byte[] 32
+        $rng.GetBytes($bytes)
+        $secrets += [Convert]::ToBase64String($bytes)
+        [Array]::Clear($bytes, 0, $bytes.Length)
+    }
+} finally {
+    $rng.Dispose()
+}
+$lines = Get-Content .env.smoke.example
+$lines = $lines -replace '^SMOKE_PROJECT_NAME=.*', "SMOKE_PROJECT_NAME=$project"
+$lines = $lines -replace '^FITFLOW_NETWORK_NAME=.*', "FITFLOW_NETWORK_NAME=${project}_default"
+$lines = $lines -replace '^JWT_SECRET=.*', "JWT_SECRET=$($secrets[0])"
+$lines = $lines -replace '^INTERNAL_GATEWAY_SECRET=.*', "INTERNAL_GATEWAY_SECRET=$($secrets[1])"
+$lines = $lines -replace '^GRAFANA_ADMIN_PASSWORD=.*', "GRAFANA_ADMIN_PASSWORD=$($secrets[2])"
+Set-Content -LiteralPath .env.smoke -Value $lines -Encoding ascii
+Remove-Variable secrets, rng, lines
+```
+
+The `.env.smoke` file is ignored by Git. The example uses sibling checkout paths
+available in this workspace;
+adjust them if your checkout directories differ. Context paths are relative to
+`compose.yaml`; the shared Dockerfile is this checkout's `Dockerfile`, referenced
+relative to each service build context. Do not move or copy other worktrees.
+
+Before any start command, run:
+
+```powershell
+.\Test-SmokeBuildContexts.ps1
+docker compose --env-file .env.smoke -f compose.yaml -f compose.smoke.yaml config --quiet
+$compose = @('--env-file', '.env.smoke', '-f', 'compose.yaml', '-f', 'compose.smoke.yaml')
+$project = (Get-Content .env.smoke | Where-Object { $_ -match '^SMOKE_PROJECT_NAME=' } | Select-Object -First 1).Split('=', 2)[1]
+```
+
+The preflight resolves all four service build contexts and the shared Dockerfile,
+checks the Maven manifests, validates the unique volume names against the local
+Docker volume inventory, and starts no containers.
+
+The smoke overlay and instructions are a follow-up to FitFlow local-observability
+PR #8, not a change to it. Its service dependencies are:
+
+- Training-Service OTLP enablement: https://github.com/Maru3022/Training-Servive/pull/8
+- Trains-Service OTLP enablement: https://github.com/Maru3022/Trains-Service/pull/6
+- Recommendation observability network/volume isolation, stacked on its PR #16:
+  https://github.com/Maru3022/Recommendation-Service/pull/17
 
 ## Staged startup and checks
 
-Run commands from this repository root in PowerShell. First confirm that the
-named services are not already running; do not restart or stop any pre-existing
-containers. Each `up` command names only the requested services; Compose may
-also start their declared dependencies. Do not run `start.ps1` for this smoke
-plan because it starts the full application.
+Run commands from this repository root in PowerShell. Confirm that none of the
+requested smoke project services already exists or is running; never restart,
+stop, or connect this project to an existing FitFlow network or volume. Every
+command uses both Compose files and `.env.smoke`. Compose may start declared
+dependencies, so only use the explicit service lists below. Do not run
+`start.ps1`.
 
 | Stage | Services and dependencies | Readiness check and expected result | Data affected |
 |---|---|---|---|
-| 1. Infrastructure | Run `docker compose up -d postgres redis kafka elasticsearch`. | `docker compose ps` reports each service `healthy`. PostgreSQL uses `pg_isready`, Redis uses `PING`, Kafka lists topics, and Elasticsearch waits for yellow cluster health. | PostgreSQL uses `fitflow-local_postgres-data`; Elasticsearch uses `fitflow-local_elastic-data`. Redis and Kafka have no named data volume in this Compose file; their local state is not persistent across container recreation. |
-| 2. Eureka | Run `docker compose up -d eureka-server`. | Container health check passes at `/actuator/health/liveness`; the Eureka registry is available inside the Compose network on port 8761. | No dedicated volume. |
-| 3. Tracing backend | Run `docker compose up -d jaeger otel-collector`; Collector depends on Jaeger. Start these before Gateway because Gateway declares the Collector as a dependency. | Jaeger UI responds at `http://127.0.0.1:16686`; Collector health responds at `http://127.0.0.1:13133`. OTLP receivers are published only on loopback at 4317/4318. | No volume is defined for Jaeger, so trace storage is ephemeral. Collector is stateless. |
-| 4. Gateway | Run `docker compose up -d api-gateway`; it depends on healthy Redis and Eureka and a started Collector. | `Invoke-RestMethod http://127.0.0.1:8075/actuator/health/readiness` returns `status: UP`; Gateway health is also represented in Docker health status. | No dedicated volume. |
-| 5. Business services | Run `docker compose up -d training-service trains-service`; each depends on PostgreSQL, Redis, Kafka, and Eureka. | Docker health checks call `/actuator/health/liveness`; check `docker compose ps` for `healthy`. Verify Eureka registrations and make a harmless service request through Gateway before exercising write APIs. | Their PostgreSQL schemas use `fitflow-local_postgres-data`; no new database or volume is created. |
-| 6. Metrics and logs | In the Recommendation-Service checkout, run `docker compose -f docker-compose.observability.yml --env-file .env up -d loki prometheus promtail grafana`. Dependencies include the FitFlow network, local Docker API for Promtail log discovery, and the Grafana password from the untracked `.env`. | Prometheus targets should be `UP` for the configured Java services and Collector. Grafana should show provisioned Prometheus/Loki datasources and dashboards; query Loki for `{job="training-service"}` after generating a request. Loki is not published to the host. Grafana and Prometheus are loopback-only. | Recommendation observability uses its own named volumes for Loki data, Prometheus TSDB, Grafana state, and Promtail positions. It does not mount FitFlow PostgreSQL or Elasticsearch volumes. |
+| 1. Infrastructure | `docker compose @compose up -d postgres redis kafka elasticsearch`. | All four report `healthy`; PostgreSQL `pg_isready`, Redis `PING`, Kafka topic listing, and Elasticsearch yellow health pass. | New `<project>_postgres-data` and `<project>_elastic-data`; Redis and Kafka have no named persistence in this Compose file. |
+| 2. Eureka | `docker compose @compose up -d eureka-server`. | `/actuator/health/liveness` passes; registry is reachable on the isolated `<project>_default` network. | No volume. |
+| 3. Tracing backend | `docker compose @compose up -d jaeger otel-collector`; Collector depends on Jaeger. Start before Gateway. | Jaeger UI `127.0.0.1:16686`, Collector health `127.0.0.1:13133`; OTLP ports 4317/4318 are loopback-only. | Jaeger is ephemeral; Collector is stateless. |
+| 4. Gateway | `docker compose @compose up -d api-gateway`; it depends on healthy Redis/Eureka and a started Collector. | `/actuator/health/readiness` returns `UP`; check its Docker health. | No volume. |
+| 5. Business services | `docker compose @compose up -d training-service trains-service`; they depend on PostgreSQL, Redis, Kafka, and Eureka. | Liveness checks pass; both register in Eureka; perform only harmless read-only requests through Gateway. | Training schemas use the new `<project>_postgres-data`; no existing FitFlow DB is mounted. |
+| 6. Metrics and logs | From Recommendation-Service, run `docker compose --project-name $project --env-file 'D:\FitFlowWorktrees\fitflow-runtime-smoke\.env.smoke' -f docker-compose.observability.yml up -d loki prometheus promtail grafana`. | Grafana/Prometheus respond on loopback, active smoke services and Collector targets are `UP`, and a smoke request is searchable in Loki. The Recommendation scrape target remains down intentionally because that service is not part of this minimal subset. This is a future live check, not a current claim. | `<project>_loki-data`, `<project>_prometheus-data`, `<project>_grafana-data`, `<project>_promtail-positions`; external network is only `<project>_default`. |
 
-Use the existing Compose health checks for container readiness; do not treat a
-running container as ready. After Eureka registration, check its registry from
-inside the Compose network. Then try the Gateway discovery routes
+Use health checks rather than container state as readiness. After service
+registration, query Eureka from inside the isolated network and try the
+Gateway discovery routes
 `/training-service/actuator/health/readiness` and
-`/trains-service/actuator/health/readiness`; expect HTTP 200 and `status: UP`.
-If the service security configuration rejects actuator routes through Gateway,
-use a harmless authenticated read-only business route instead. The existing
-`smoke-test.ps1` exercises additional services and writes synthetic application
-records, so it is not part of this minimal smoke plan.
+`/trains-service/actuator/health/readiness`. If security rejects actuator
+routes, use harmless authenticated read-only routes. The existing
+`smoke-test.ps1` starts/writes to additional services and is out of scope.
 
-Gateway and Recommendation-Service currently point to the OTLP Collector.
-Training-Service has an OpenTelemetry bridge plus a Zipkin exporter dependency,
-but the local Collector config exposes only OTLP receivers and the Compose file
-does not configure a Training trace-export endpoint. Therefore this plan only
-prepares metrics/log checks for Training and Trains; do not expect or claim a
-trace crossing those services until their exporter and receiver are aligned.
+The Training and Trains follow-up branches add Micrometer's OpenTelemetry
+bridge and OTLP exporter; the smoke overlay points them, plus Gateway, at the
+Collector's OTLP/HTTP receiver. The Collector accepts OTLP and exports OTLP to
+Jaeger. Gateway, Training, and Trains use explicit W3C propagation and stable
+Spring application names. This is a unified protocol configuration, not proof
+of live cross-service traces. Kafka/Temporal event tracing is not included.
 
 ## Safe stop
 
@@ -60,17 +101,15 @@ Stop only the services started by this plan, leaving containers and volumes in
 place:
 
 ```powershell
-docker compose stop api-gateway training-service trains-service eureka-server otel-collector jaeger postgres redis kafka elasticsearch
-Push-Location 'D:\FitFlowWorktrees\Recommendation-observability-hardening'
-docker compose -f docker-compose.observability.yml stop grafana promtail prometheus loki
+Push-Location 'D:\FitFlowWorktrees\Recommendation-runtime-smoke'
+docker compose --project-name $project --env-file 'D:\FitFlowWorktrees\fitflow-runtime-smoke\.env.smoke' -f docker-compose.observability.yml stop grafana promtail prometheus loki
 Pop-Location
+docker compose @compose stop api-gateway training-service trains-service eureka-server otel-collector jaeger postgres redis kafka elasticsearch
 ```
 
-Replace the Recommendation-Service path with the active checkout if it differs.
-`.\stop.ps1` also uses `docker compose stop` but stops all services in this
-Compose project; use it only if no unrelated FitFlow containers are running.
-Do not use `docker compose down -v`, remove named volumes, or run cleanup
-commands as part of this check.
+Run the FitFlow stop command from this checkout and the observability stop
+command from Recommendation-Service. Keep the same project name and env file.
+Do not use `down`, `down -v`, volume removal, or the general `stop.ps1`.
 
 ## Isolated PostgreSQL persistence probe
 
@@ -123,18 +162,46 @@ If the test stops before verification, keep the password file until the probe
 container has been stopped; otherwise its next startup cannot read the
 configured password file.
 
+## Resource assessment
+
+Read-only snapshot captured on 2026-12-07; recheck immediately before a future
+smoke run:
+
+- Host RAM: 31.73 GiB total, 0.58 GiB free at the latest check.
+- Docker memory limit: 15.48 GiB. Five existing containers use about 4.2 GiB,
+  mostly the existing kind control plane (3.14 GiB) and Elasticsearch (0.87 GiB).
+- Disk free: C: 16.22 GiB, D: 514.58 GiB. Docker reports `/var/lib/docker` as
+  its root; the backing Windows drive was not independently identified.
+- Docker inventory: 24.16 GiB images, 19.69 GiB volumes, 20.22 GiB build cache.
+  No cleanup was run.
+
+Planning estimate for the requested runtime (PostgreSQL, Redis, Kafka,
+Elasticsearch, Eureka, Gateway, Training, Trains, Jaeger/Collector and the four
+observability services) is roughly 4-7 GiB of additional steady-state memory,
+with another 2-4 GiB possible during Java/Go image builds. These are estimates,
+not enforced limits. Current free RAM is inadequate; defer the run until at
+least 12 GiB host RAM is free, Docker has at least 12 GiB of usable headroom
+after accounting for existing containers, and the backing Docker disk has
+space for image/build growth. The current Docker cap leaves about 11.3 GiB
+after observed container use, so it is borderline even before build peaks.
+Do not stop existing containers or prune images, build cache, or volumes to
+make room.
+
 ## Scope and known limits
 
 This configuration is for local diagnostics, not production exposure. Prometheus,
 Jaeger, and the Collector have no authentication; their host-published ports
 must remain bound to loopback. Grafana requires a non-default password. Loki is
 reachable only on the Docker network. Promtail needs Docker API access to tail
-container stdout and is restricted by configuration to the `fitflow-local` and
-`recommendation-service` Compose projects; do not expose Docker's API or this
-local stack to an untrusted network.
+container stdout and is restricted by configuration to the `fitflow-local`,
+`recommendation-service`, and unique smoke project names; do not expose Docker's
+API or this local stack to an untrusted network.
 
-Gateway/Recommendation OTLP HTTP traces can be checked in Jaeger, but this plan
-does not claim a trace through Training/Trains or Kafka/Temporal. Live metrics,
-Loki ingestion, trace/log correlation, dependency-failure signals, and
-PostgreSQL volume recovery remain unverified until the staged checks are
-actually run.
+Gateway, Training, Trains, and Recommendation use OTLP with W3C propagation;
+the smoke context pins stable Spring application names. Training and Trains
+need their separate OTLP enablement branches checked out for image builds.
+This wiring is statically configured, not live-verified. Live Prometheus
+targets, dashboards, Loki ingestion/search, cross-service trace propagation and
+log correlation, dependency-failure diagnostics, and persistent-volume
+recovery remain unverified until the staged checks are actually run.
+Kafka/Temporal tracing is outside this smoke scope.
