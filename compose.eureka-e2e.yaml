@@ -117,6 +117,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/trains_db
       DB_USERNAME: fitflow
       DB_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
