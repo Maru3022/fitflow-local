@@ -128,12 +128,21 @@ jobs:
             throw 'Restored fixture data did not match the source snapshot.'
           }
 
-          & pwsh -NoLogo -NoProfile -File ./restore-postgres.ps1 `
-            -PostgresContainer $container `
-            -DatabaseUser fitflow `
-            -TargetDatabase fitflow_restore_ci `
-            -BackupFile $backup.FullName
-          if ($LASTEXITCODE -eq 0) { throw 'Restore unexpectedly overwrote an existing target database.' }
+          $duplicateRejected = $false
+          try {
+            & ./restore-postgres.ps1 `
+              -PostgresContainer $container `
+              -DatabaseUser fitflow `
+              -TargetDatabase fitflow_restore_ci `
+              -BackupFile $backup.FullName
+          } catch {
+            if ($_.Exception.Message -like "*Target database 'fitflow_restore_ci' already exists*") {
+              $duplicateRejected = $true
+            } else {
+              throw
+            }
+          }
+          if (-not $duplicateRejected) { throw 'Restore did not reject an existing target database.' }
       - name: Stop isolated PostgreSQL backup test
         if: always()
         shell: pwsh
