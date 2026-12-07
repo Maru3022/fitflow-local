@@ -165,6 +165,7 @@ services:
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OPENAI_API_KEY: ${E2E_OPENAI_API_KEY:?E2E_OPENAI_API_KEY is required}
+      FITFLOW_MEDIA_STORAGE: /tmp/fitflow-smoke-uploads
     depends_on:
       postgres:
         condition: service_healthy
