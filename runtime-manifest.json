@@ -33,10 +33,10 @@
     {
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
-      "branch": "tech/spring-boot-4-migration",
-      "sha": "a8b51960a406be4217e8577a2aad2ea9beb8a6bc",
+      "branch": "feat/boot4-eureka-compatible",
+      "sha": "3c449e4dd8102ef507923f1c700cb184c78c437d",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
-      "contextDirectory": "Eureka-server-spring-boot-4-migration",
+      "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
       "springBoot": "4.0.10",
@@ -47,42 +47,44 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "tech/opentelemetry",
-      "sha": "6200b78b9164b80d5da840957f20989a1564f85e",
+      "branch": "feat/gateway-boot4-eureka-discovery",
+      "sha": "49316e41d97fa90835b6299e15c9d3778316b3d1",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
-      "contextDirectory": "API_Gateway-opentelemetry",
+      "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.14",
-      "springCloud": "2025.0.3",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "21",
-      "eurekaRole": "client"
+      "eurekaRole": "registering and registry-fetching client"
     },
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "feat/training-otlp-tracing",
-      "sha": "165cbaaec067da5a53f2ed06ccbf863dbd2343b1",
+      "branch": "feat/training-boot4-eureka-discovery",
+      "sha": "56fdb43260873e3cb9ce54b899861c0f782bf74e",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
-      "contextDirectory": "Training-Service-otlp",
+      "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.0",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "17",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "registering and registry-fetching client"
     },
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "feat/trains-otlp-tracing",
-      "sha": "98054815a5cbe7150a13b8edde0241304c38ee37",
+      "branch": "feat/trains-boot4-eureka-discovery",
+      "sha": "e1abb07f148f39ca1a8dd19cd34bd7c94d095002",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
-      "contextDirectory": "Trains-Service-otlp",
+      "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.4.2",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
       "java": "21",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "registering and registry-fetching client"
     }
   ],
   "fixedImages": [
@@ -107,11 +109,12 @@
     { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
   ],
   "compatibility": {
-    "status": "not-live-verified",
+    "status": "Dependency convergence fixes and real Eureka runtime verification in progress",
     "notes": [
-      "Eureka server is Spring Boot 4.0.10 / Spring Cloud 2025.1.5; Gateway's Eureka client is Boot 3.5.14 / Cloud 2025.0.3. They are separate applications and communicate over the Eureka HTTP API, but cross-release-train interoperability has not been demonstrated.",
-      "Training-Service and Trains-Service POMs at the pinned SHAs do not declare a Spring Cloud Eureka client dependency. Their Compose EUREKA_* settings alone do not establish client registration; registration must not be expected until the dependency is present and verified.",
-      "The three gateway/training/trains builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
+      "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Dependency-tree analysis identified conflicting legacy Eureka transitive versions; the service POMs now align those versions and pending CI rechecks convergence.",
+      "Gateway, Training-Service, and Trains-Service register and fetch the registry; Gateway routes use lb:// service IDs and no longer accept direct-URL overrides. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
+      "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
+      "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
     ]
   },
   "resourcePolicy": {
