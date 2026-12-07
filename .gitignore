@@ -1,4 +1,5 @@
 .env
+.env.smoke
 diagnostics.txt
 failed-services.log
 *.log
