@@ -2,8 +2,8 @@
 
 This is a staged, manual smoke plan. It does not start the full Compose project.
 Run it only after checking available memory, disk space, and the ownership of
-currently running Docker containers. The last resource check for this workspace
-showed only 1.44 GiB of free RAM, which is not sufficient to start this plan.
+currently running Docker containers. The latest check during preparation showed
+about 1.49 GiB of free RAM, which is not sufficient to start this plan.
 
 The observability overlay is in the Recommendation-Service checkout at
 `docker-compose.observability.yml`. It joins the `fitflow-local_default` Docker
@@ -129,9 +129,9 @@ This configuration is for local diagnostics, not production exposure. Prometheus
 Jaeger, and the Collector have no authentication; their host-published ports
 must remain bound to loopback. Grafana requires a non-default password. Loki is
 reachable only on the Docker network. Promtail needs Docker API access to tail
-container stdout and is restricted by configuration to the `fitflow-local`
-Compose project; do not expose Docker's API or this local stack to an untrusted
-network.
+container stdout and is restricted by configuration to the `fitflow-local` and
+`recommendation-service` Compose projects; do not expose Docker's API or this
+local stack to an untrusted network.
 
 Gateway/Recommendation OTLP HTTP traces can be checked in Jaeger, but this plan
 does not claim a trace through Training/Trains or Kafka/Temporal. Live metrics,
