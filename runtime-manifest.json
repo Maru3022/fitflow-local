@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "compose": {
+    "base": "compose.yaml",
+    "overlay": "compose.smoke.yaml",
+    "fitflowConfigCommit": "9a3c945f24bc79627eda9e7a0a03d266c25434b6",
+    "sharedDockerfile": "FITFLOW_SHARED_DOCKERFILE"
+  },
+  "supportingRepositories": [
+    {
+      "repository": "https://github.com/Maru3022/Recommendation-Service",
+      "branch": "feat/observability-smoke-isolation",
+      "sha": "63381fc2fad2d3150a5e8d730880fd3e2ed1cbee",
+      "directory": "..\\Recommendation-runtime-smoke",
+      "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
+    }
+  ],
+  "requiredEnvironment": [
+    { "name": "SMOKE_PROJECT_NAME", "purpose": "Unique Compose project and volume prefix" },
+    { "name": "FITFLOW_NETWORK_NAME", "purpose": "Unique external network shared with observability overlay" },
+    { "name": "FITFLOW_EUREKA_CONTEXT", "purpose": "Pinned Eureka checkout path, relative to compose.yaml" },
+    { "name": "FITFLOW_GATEWAY_CONTEXT", "purpose": "Pinned Gateway checkout path, relative to compose.yaml" },
+    { "name": "FITFLOW_TRAINING_CONTEXT", "purpose": "Pinned Training-Service checkout path, relative to compose.yaml" },
+    { "name": "FITFLOW_TRAINS_CONTEXT", "purpose": "Pinned Trains-Service checkout path, relative to compose.yaml" },
+    { "name": "FITFLOW_SHARED_DOCKERFILE", "purpose": "Shared Dockerfile path, relative to each build context" },
+    { "name": "JWT_SECRET", "secret": true, "purpose": "Smoke-only signing key; generate locally" },
+    { "name": "INTERNAL_GATEWAY_SECRET", "secret": true, "purpose": "Smoke-only internal request key; generate independently" },
+    { "name": "SMOKE_POSTGRES_PASSWORD", "secret": true, "purpose": "Unique password for the isolated smoke PostgreSQL volume" },
+    { "name": "GRAFANA_ADMIN_USER", "purpose": "Non-production local Grafana account name" },
+    { "name": "GRAFANA_ADMIN_PASSWORD", "secret": true, "purpose": "Smoke-only Grafana password; generate locally" }
+  ],
+  "applications": [
+    {
+      "service": "eureka-server",
+      "repository": "https://github.com/Maru3022/Eureka-server",
+      "branch": "tech/spring-boot-4-migration",
+      "sha": "a8b51960a406be4217e8577a2aad2ea9beb8a6bc",
+      "contextVariable": "FITFLOW_EUREKA_CONTEXT",
+      "contextDirectory": "Eureka-server-spring-boot-4-migration",
+      "image": "${SMOKE_PROJECT_NAME}-eureka-server",
+      "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
+      "java": "21",
+      "eurekaRole": "server"
+    },
+    {
+      "service": "api-gateway",
+      "repository": "https://github.com/Maru3022/API_Gateway",
+      "branch": "tech/opentelemetry",
+      "sha": "6200b78b9164b80d5da840957f20989a1564f85e",
+      "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
+      "contextDirectory": "API_Gateway-opentelemetry",
+      "image": "${SMOKE_PROJECT_NAME}-api-gateway",
+      "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
+      "springBoot": "3.5.14",
+      "springCloud": "2025.0.3",
+      "java": "21",
+      "eurekaRole": "client"
+    },
+    {
+      "service": "training-service",
+      "repository": "https://github.com/Maru3022/Training-Servive",
+      "branch": "feat/training-otlp-tracing",
+      "sha": "165cbaaec067da5a53f2ed06ccbf863dbd2343b1",
+      "contextVariable": "FITFLOW_TRAINING_CONTEXT",
+      "contextDirectory": "Training-Service-otlp",
+      "image": "${SMOKE_PROJECT_NAME}-training-service",
+      "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
+      "springBoot": "3.5.0",
+      "java": "17",
+      "eurekaRole": "client-not-declared"
+    },
+    {
+      "service": "trains-service",
+      "repository": "https://github.com/Maru3022/Trains-Service",
+      "branch": "feat/trains-otlp-tracing",
+      "sha": "98054815a5cbe7150a13b8edde0241304c38ee37",
+      "contextVariable": "FITFLOW_TRAINS_CONTEXT",
+      "contextDirectory": "Trains-Service-otlp",
+      "image": "${SMOKE_PROJECT_NAME}-trains-service",
+      "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
+      "springBoot": "3.4.2",
+      "java": "21",
+      "eurekaRole": "client-not-declared"
+    }
+  ],
+  "fixedImages": [
+    { "service": "postgres", "image": "postgres:16-alpine" },
+    { "service": "redis", "image": "redis:7-alpine" },
+    { "service": "kafka", "image": "apache/kafka:3.9.1" },
+    { "service": "elasticsearch", "image": "docker.elastic.co/elasticsearch/elasticsearch:9.2.5" },
+    { "service": "jaeger", "image": "fitflow-jaeger:2.23.0-local", "buildContext": "FitFlow repository root" },
+    { "service": "otel-collector", "image": "otel/opentelemetry-collector-contrib:0.166.0" },
+    { "service": "loki", "image": "grafana/loki:2.9.8" },
+    { "service": "promtail", "image": "grafana/promtail:2.9.8" },
+    { "service": "prometheus", "image": "prom/prometheus:v2.53.0" },
+    { "service": "grafana", "image": "grafana/grafana:11.0.0" }
+  ],
+  "volumes": [
+    { "compose": "fitflow", "suffix": "postgres-data", "owner": "postgres", "purpose": "Isolated smoke PostgreSQL databases", "newPerRun": true },
+    { "compose": "fitflow", "suffix": "elastic-data", "owner": "elasticsearch", "purpose": "Isolated smoke Elasticsearch index data", "newPerRun": true },
+    { "compose": "fitflow", "suffix": "media-data", "owner": "recommendation-service (not part of the selected startup stages)", "purpose": "Recommendation uploads if that service is explicitly selected", "newPerRun": true },
+    { "compose": "recommendation", "suffix": "loki-data", "owner": "loki and loki-init", "purpose": "Smoke log chunks and index", "newPerRun": true },
+    { "compose": "recommendation", "suffix": "prometheus-data", "owner": "prometheus", "purpose": "Smoke metrics time-series data", "newPerRun": true },
+    { "compose": "recommendation", "suffix": "grafana-data", "owner": "grafana", "purpose": "Smoke Grafana state", "newPerRun": true },
+    { "compose": "recommendation", "suffix": "promtail-positions", "owner": "promtail", "purpose": "Smoke log tail positions", "newPerRun": true }
+  ],
+  "compatibility": {
+    "status": "not-live-verified",
+    "notes": [
+      "Eureka server is Spring Boot 4.0.10 / Spring Cloud 2025.1.5; Gateway's Eureka client is Boot 3.5.14 / Cloud 2025.0.3. They are separate applications and communicate over the Eureka HTTP API, but cross-release-train interoperability has not been demonstrated.",
+      "Training-Service and Trains-Service POMs at the pinned SHAs do not declare a Spring Cloud Eureka client dependency. Their Compose EUREKA_* settings alone do not establish client registration; registration must not be expected until the dependency is present and verified.",
+      "The three gateway/training/trains builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
+    ]
+  },
+  "resourcePolicy": {
+    "status": "no-measured-safe-start-threshold",
+    "rule": "Do not start runtime until a fresh read-only preflight shows enough RAM and Docker disk headroom for measured sequential service startup. Build one service at a time and separately account for image-build peak. The prior 12 GiB host RAM figure was a planning threshold, not a measured minimum."
+  }
+}
