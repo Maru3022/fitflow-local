@@ -17,7 +17,8 @@ RUN go mod edit \
     && go mod download \
         golang.org/x/net@v0.62.0 \
         go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
-        go.opentelemetry.io/collector/config/confighttp@v1.71.0
+        go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
+    && go mod tidy
 
 ENV CGO_ENABLED=0
 RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /jaeger-linux ./cmd/jaeger \
