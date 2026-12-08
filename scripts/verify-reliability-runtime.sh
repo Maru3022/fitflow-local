@@ -172,16 +172,40 @@ wait_for_circuit_state() {
 }
 
 wait_for_trains_registration() {
-  for _ in $(seq 1 45); do
-    if curl --fail --silent --show-error -H 'Accept: application/json' \
-      http://127.0.0.1:18761/eureka/apps/TRAINS-SERVICE |
-      jq -e '(.application.instance | if type == "array" then any(.[]; .status == "UP") else .status == "UP" end)' >/dev/null; then
-      echo "Trains-Service registered UP in Eureka"
+  local container_id hostname registry_json instance_status
+  container_id="$(docker compose -f compose.eureka-e2e.yaml ps -q trains-service)"
+  test -n "$container_id"
+  hostname="$(docker inspect --format '{{.Config.Hostname}}' "$container_id")"
+
+  for attempt in $(seq 1 60); do
+    registry_json="$(curl --fail --silent --show-error -H 'Accept: application/json' \
+      http://127.0.0.1:18761/eureka/apps/TRAINS-SERVICE || true)"
+    instance_status="$(jq -r --arg hostname "$hostname" '
+      (.application.instance // [] | if type == "array" then . else [.] end)
+      | map(select((.instanceId // "") | startswith($hostname)))
+      | if length == 0 then "MISSING" else map(.status) | join(",") end
+    ' <<<"$registry_json" 2>/dev/null || echo "UNKNOWN")"
+
+    if jq -e --arg hostname "$hostname" '
+      (.application.instance // [] | if type == "array" then . else [.] end)
+      | any(.[]; (.instanceId // "" | startswith($hostname)) and .status == "UP")
+    ' <<<"$registry_json" >/dev/null 2>&1; then
+      echo "Current Trains-Service instance $hostname registered UP in Eureka"
       return 0
+    fi
+
+    if (( attempt % 10 == 0 )); then
+      echo "Waiting for current Trains-Service instance $hostname to become UP (registry status: $instance_status)"
     fi
     sleep 2
   done
-  echo "Trains-Service did not register UP in Eureka" >&2
+
+  echo "Current Trains-Service instance $hostname did not become UP in Eureka (last status: $instance_status)" >&2
+  echo "Trains-Service actuator health at failure:" >&2
+  docker compose -f compose.eureka-e2e.yaml exec -T trains-service \
+    wget -q -O - http://127.0.0.1:8035/actuator/health >&2 || true
+  echo "Trains-Service container health:" >&2
+  docker inspect --format '{{json .State.Health}}' "$container_id" >&2 || true
   return 1
 }
 
