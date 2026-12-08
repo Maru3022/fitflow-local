@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "fix/block4-kafka-reliability",
-      "sha": "be488ecc782d0fb2339e682cd53474875f67bf11",
+      "sha": "6a325f3472131a5cdc5b5f45517a520d59799974",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
