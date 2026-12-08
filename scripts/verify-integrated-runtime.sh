@@ -70,7 +70,11 @@ post_create="$(curl -sS --connect-timeout 3 --max-time 20 \
   -H "Authorization: Bearer $token" \
   -d "{\"authorDisplayName\":\"Block 3\",\"text\":\"Integrated runtime evidence\",\"postType\":\"FREEFORM\",\"tags\":[\"block3\"],\"visibility\":\"PUBLIC\"}" \
   "$gateway_url/api/v1/posts")"
-test "$post_create" = "201"
+if [ "$post_create" != "201" ]; then
+  echo "Recommendation post creation returned HTTP $post_create" >&2
+  cat "$RUNNER_TEMP/block3-post-created.json" >&2
+  exit 1
+fi
 post_id="$(jq -er '.id' "$RUNNER_TEMP/block3-post-created.json")"
 post_get_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/block3-post-get.json" -w '%{http_code}' \
