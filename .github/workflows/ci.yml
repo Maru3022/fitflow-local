@@ -386,6 +386,19 @@ jobs:
           test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
           test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
           test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
+      - name: Run pinned Recommendation-Service unit tests
+        working-directory: integration/recommendation-service
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-21 \
+            -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
       - name: Build pinned service images sequentially
         run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
       - name: Run real Eureka registration, routing, and recovery scenario
