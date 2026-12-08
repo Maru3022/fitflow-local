@@ -67,11 +67,12 @@ done
 "${compose[@]}" logs --no-color trains-service 2>/dev/null |
   grep -E "Outbox event .* sent to topic" >/dev/null
 
-"${compose[@]}" stop postgres
-sleep 5
+"${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U fitflow -d trains_db \
+  -c "SELECT to_regclass('public.train'), to_regclass('public.outbox_events');" \
+  >/dev/null
+"${compose[@]}" restart postgres
 postgres_down_status="$(gateway_status /api/v1/plans)"
 test "$postgres_down_status" != "200"
-"${compose[@]}" start postgres
 for _ in $(seq 1 60); do
   if "${compose[@]}" exec -T postgres pg_isready -U fitflow -d postgres >/dev/null 2>&1; then
     break
@@ -79,6 +80,9 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 "${compose[@]}" exec -T postgres pg_isready -U fitflow -d postgres >/dev/null
+"${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U fitflow -d trains_db \
+  -c "SELECT to_regclass('public.train'), to_regclass('public.outbox_events');" \
+  >/dev/null
 wait_gateway_status /api/v1/plans 200
 echo "PostgreSQL outage isolated and recovery preserved HTTP availability"
 
