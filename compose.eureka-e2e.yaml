@@ -72,6 +72,7 @@ services:
     environment:
       SERVER_PORT: "8761"
       EUREKA_SERVER_EVICTION_INTERVAL_TIMER_IN_MS: "5000"
+      EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: "5000"
     ports:
       - 127.0.0.1:18761:8761
     healthcheck:
