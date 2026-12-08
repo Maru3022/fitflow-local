@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "fix/block3-eureka-registration",
-      "sha": "b2be9a37c4b8a936ead414e8852131f193da7443",
+      "sha": "ead088dbd51394d05b412c5a6a8431fa339c883c",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
     }
