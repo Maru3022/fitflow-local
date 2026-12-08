@@ -156,3 +156,186 @@ test "${status:-none}" = "200"
 "${compose[@]}" up -d --wait --wait-timeout 180 training-service
 wait_gateway_status /api/v1/exercises 200
 echo "Training-Service restart recovery completed"
+# Evidence closure: assert state transitions and persisted business data.
+# All resources remain isolated to this ephemeral Compose project.
+
+circuit_state_value() {
+  local state=$1
+  curl --fail --silent --show-error \
+    "http://127.0.0.1:18075/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
+    jq -er '[.measurements[]?.value] | add // 0'
+}
+
+wait_for_circuit_state() {
+  local expected=$1
+  local value=0
+  for _ in $(seq 1 45); do
+    value="$(circuit_state_value "$expected" 2>/dev/null || echo 0)"
+    if jq -en --argjson value "$value" '$value >= 1' >/dev/null; then
+      echo "trainsCircuitBreaker entered $expected"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "trainsCircuitBreaker did not enter $expected (last metric value: $value)" >&2
+  return 1
+}
+
+wait_for_trains_registration() {
+  for _ in $(seq 1 45); do
+    if curl --fail --silent --show-error -H 'Accept: application/json' \
+      http://127.0.0.1:18761/eureka/apps/TRAINS-SERVICE |
+      jq -e '(.application.instance | if type == "array" then any(.[]; .status == "UP") else .status == "UP" end)' >/dev/null; then
+      echo "Trains-Service registered UP in Eureka"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Trains-Service did not register UP in Eureka" >&2
+  return 1
+}
+
+echo "Verifying explicit CircuitBreaker state transitions"
+docker compose -f compose.eureka-e2e.yaml stop trains-service
+for attempt in $(seq 1 10); do
+  status="$(gateway_status /api/v1/plans)"
+  echo "Circuit state probe $attempt returned HTTP $status"
+  sleep 0.3
+done
+wait_for_circuit_state open
+docker compose -f compose.eureka-e2e.yaml up -d --wait --wait-timeout 180 trains-service
+wait_for_trains_registration
+wait_for_circuit_state half_open
+for attempt in 1 2 3; do
+  status="$(gateway_status /api/v1/plans)"
+  test "$status" = "200" || {
+    echo "Circuit half-open probe $attempt returned HTTP $status" >&2
+    exit 1
+  }
+done
+wait_for_circuit_state closed
+echo "CircuitBreaker state transition OPEN -> HALF_OPEN -> CLOSED verified"
+
+echo "Verifying PostgreSQL business-row persistence across restart"
+plan_status="$(curl --silent --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/reliability-plan-persistence.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $E2E_JWT_TOKEN" \
+  -d '{"name":"PostgreSQL persistence probe","category":"Recovery","durationMinutes":37}' \
+  http://127.0.0.1:18075/api/v1/plans)"
+test "$plan_status" = "201"
+plan_id="$(jq -er '.id | tostring | select(test("^[0-9]+$"))' "$RUNNER_TEMP/reliability-plan-persistence.json")"
+docker compose -f compose.eureka-e2e.yaml stop postgres
+sleep 3
+docker compose -f compose.eureka-e2e.yaml start postgres
+for _ in $(seq 1 60); do
+  if docker compose -f compose.eureka-e2e.yaml exec -T postgres pg_isready -U fitflow -d postgres >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+docker compose -f compose.eureka-e2e.yaml exec -T postgres pg_isready -U fitflow -d postgres >/dev/null
+wait_gateway_status /api/v1/plans 200
+curl --fail --silent --show-error --connect-timeout 3 --max-time 20 \
+  -H "Authorization: Bearer $E2E_JWT_TOKEN" \
+  "http://127.0.0.1:18075/api/v1/plans/$plan_id" \
+  -o "$RUNNER_TEMP/reliability-plan-persistence-after.json"
+jq -e --arg id "$plan_id" '
+  (.id | tostring) == $id
+  and .name == "PostgreSQL persistence probe"
+  and .category == "Recovery"
+  and .durationMinutes == 37
+' "$RUNNER_TEMP/reliability-plan-persistence-after.json" >/dev/null
+db_plan_count="$(docker compose -f compose.eureka-e2e.yaml exec -T postgres \
+  psql -X -U fitflow -d trains_db -Atqc \
+  "SELECT count(*) FROM train WHERE id = $plan_id AND name = 'PostgreSQL persistence probe' AND category = 'Recovery' AND duration_minutes = 37")"
+test "$db_plan_count" = "1"
+echo "PostgreSQL restart preserved business row $plan_id through API and SQL verification"
+
+echo "Verifying Redis feed-cache fallback independently of Gateway rate limiting"
+feed_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
+  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
+  -H 'X-User-Id: reliability-user' \
+  -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
+  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
+test "$feed_status" = "200"
+docker compose -f compose.eureka-e2e.yaml stop redis
+sleep 5
+feed_degraded_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
+  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
+  -H 'X-User-Id: reliability-user' \
+  -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
+  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
+test "$feed_degraded_status" = "200" || {
+  echo "Feed endpoint failed its Redis cache fallback (HTTP $feed_degraded_status)" >&2
+  exit 1
+}
+docker compose -f compose.eureka-e2e.yaml start redis
+for _ in $(seq 1 60); do
+  if docker compose -f compose.eureka-e2e.yaml exec -T redis redis-cli ping 2>/dev/null | grep -q PONG; then
+    break
+  fi
+  sleep 2
+done
+feed_recovered_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
+  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
+  -H 'X-User-Id: reliability-user' \
+  -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
+  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
+test "$feed_recovered_status" = "200"
+wait_gateway_status /api/v1/plans 200
+echo "Recommendation feed remained available during Redis outage and after Redis recovery"
+
+echo "Verifying Elasticsearch document persistence and retrieval across restart"
+post_text="Elasticsearch persistence probe $(openssl rand -hex 4)"
+post_status="$(curl --silent --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/reliability-es-persistence.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $E2E_JWT_TOKEN" \
+  -d "{\"authorDisplayName\":\"Reliability\",\"text\":\"$post_text\",\"postType\":\"FREEFORM\",\"visibility\":\"PUBLIC\"}" \
+  http://127.0.0.1:18075/api/v1/posts)"
+test "$post_status" = "201"
+post_id="$(jq -er '.id' "$RUNNER_TEMP/reliability-es-persistence.json")"
+docker compose -f compose.eureka-e2e.yaml stop elasticsearch
+sleep 3
+docker compose -f compose.eureka-e2e.yaml start elasticsearch
+for _ in $(seq 1 60); do
+  if docker compose -f compose.eureka-e2e.yaml exec -T elasticsearch curl -fsS \
+    'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
+docker compose -f compose.eureka-e2e.yaml exec -T elasticsearch curl -fsS \
+  'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null
+curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+  -H "Authorization: Bearer $E2E_JWT_TOKEN" \
+  "http://127.0.0.1:18075/api/v1/posts/$post_id" \
+  -o "$RUNNER_TEMP/reliability-es-persistence-after.json"
+jq -e --arg id "$post_id" --arg text "$post_text" \
+  '.id == $id and .text == $text' \
+  "$RUNNER_TEMP/reliability-es-persistence-after.json" >/dev/null
+echo "Elasticsearch retained and served the same document after restart"
+
+echo "Verifying Kafka pending-event replay after Recommendation-Service restart"
+docker compose -f compose.eureka-e2e.yaml stop recommendation-service
+consumer_event_id="reliability-consumer-replay-$(openssl rand -hex 6)"
+consumer_event_text="Kafka event replay after Recommendation-Service restart"
+consumer_event="$(jq -nc --arg id "$consumer_event_id" --arg text "$consumer_event_text" \
+  '{postId:$id,authorId:"reliability-user",text:$text,tags:["reliability"],category:"Recovery",postType:"FREEFORM",createdAt:(now|todate)}')"
+printf '%s\n' "$consumer_event" | docker compose -f compose.eureka-e2e.yaml exec -T kafka \
+  /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic post-created
+docker compose -f compose.eureka-e2e.yaml up -d --wait --wait-timeout 180 recommendation-service
+consumer_doc_found=false
+for _ in $(seq 1 60); do
+  if docker compose -f compose.eureka-e2e.yaml exec -T elasticsearch curl --fail --silent \
+    "http://localhost:9200/posts/_doc/$consumer_event_id" |
+    jq -e --arg id "$consumer_event_id" --arg text "$consumer_event_text" \
+      '.found == true and ._source.id == $id and ._source.text == $text' >/dev/null; then
+    consumer_doc_found=true
+    break
+  fi
+  sleep 2
+done
+test "$consumer_doc_found" = "true"
+echo "Kafka consumer replayed a pending event after Recommendation-Service restart"
