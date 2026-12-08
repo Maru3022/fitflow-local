@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "fix/block4-kafka-reliability",
-      "sha": "1b4f9df690deb9231327c1642d963a87a4d3b2ce",
+      "sha": "ee8fa385cf67a80e7847fb08c5f8cfe1754b293e",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
     }
