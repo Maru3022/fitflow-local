@@ -270,21 +270,50 @@ test "$db_plan_count" = "1"
 echo "PostgreSQL restart preserved business row $plan_id through API and SQL verification"
 
 echo "Verifying Redis feed-cache fallback independently of Gateway rate limiting"
-feed_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
-  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
-  -H 'X-User-Id: reliability-user' \
-  -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
-  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
-test "$feed_status" = "200"
+redis_test_user="reliability-redis-$(openssl rand -hex 6)"
+feed_before_file="$RUNNER_TEMP/reliability-feed-before-redis-outage.json"
+feed_status=000
+# Use a fresh user ID so this request cannot pass by reading a pre-existing feed cache.
+# This also proves PostgreSQL/Elasticsearch-backed feed computation is healthy after
+# the preceding PostgreSQL restart before Redis is taken down.
+for attempt in $(seq 1 12); do
+  feed_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
+    curl --silent --connect-timeout 2 --max-time 8 --output /tmp/feed-before.json --write-out '%{http_code}' \
+    -H "X-User-Id: $redis_test_user" \
+    -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
+    'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' 2>/dev/null || true)"
+  if [ "$feed_status" = "200" ]; then
+    docker compose -f compose.eureka-e2e.yaml cp \
+      recommendation-service:/tmp/feed-before.json "$feed_before_file" >/dev/null
+    if jq -e '.posts | type == "array"' "$feed_before_file" >/dev/null; then
+      break
+    fi
+  fi
+  sleep 2
+done
+test "$feed_status" = "200" && jq -e '.posts | type == "array"' "$feed_before_file" >/dev/null || {
+  echo "Recommendation feed did not prove a fresh DB/Elasticsearch-backed response before Redis outage (HTTP $feed_status)" >&2
+  docker compose -f compose.eureka-e2e.yaml logs --since 3m --no-color recommendation-service | tail -n 80 >&2
+  exit 1
+}
+echo "Recommendation feed computed successfully with Redis available after PostgreSQL restart"
+
+redis_outage_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker compose -f compose.eureka-e2e.yaml stop redis
-sleep 5
+sleep 3
+feed_after_file="$RUNNER_TEMP/reliability-feed-during-redis-outage.json"
 feed_degraded_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
-  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
-  -H 'X-User-Id: reliability-user' \
+  curl --silent --connect-timeout 2 --max-time 20 --output /tmp/feed-during.json --write-out '%{http_code}' \
+  -H "X-User-Id: $redis_test_user" \
   -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
-  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
-test "$feed_degraded_status" = "200" || {
-  echo "Feed endpoint failed its Redis cache fallback (HTTP $feed_degraded_status)" >&2
+  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' 2>/dev/null || true)"
+if [ "$feed_degraded_status" = "200" ]; then
+  docker compose -f compose.eureka-e2e.yaml cp \
+    recommendation-service:/tmp/feed-during.json "$feed_after_file" >/dev/null
+fi
+test "$feed_degraded_status" = "200" && jq -e '.posts | type == "array"' "$feed_after_file" >/dev/null || {
+  echo "Feed endpoint failed its Redis outage fallback (HTTP $feed_degraded_status)" >&2
+  docker compose -f compose.eureka-e2e.yaml logs --since "$redis_outage_started_at" --no-color recommendation-service | tail -n 100 >&2
   exit 1
 }
 docker compose -f compose.eureka-e2e.yaml start redis
@@ -294,12 +323,16 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
+docker compose -f compose.eureka-e2e.yaml exec -T redis redis-cli ping 2>/dev/null | grep -q PONG
 feed_recovered_status="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
-  curl --silent --connect-timeout 2 --max-time 12 --output /dev/null --write-out '%{http_code}' \
-  -H 'X-User-Id: reliability-user' \
+  curl --silent --connect-timeout 2 --max-time 20 --output /tmp/feed-after.json --write-out '%{http_code}' \
+  -H "X-User-Id: $redis_test_user" \
   -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
-  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' || true)"
+  'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' 2>/dev/null || true)"
 test "$feed_recovered_status" = "200"
+docker compose -f compose.eureka-e2e.yaml cp \
+  recommendation-service:/tmp/feed-after.json "$RUNNER_TEMP/reliability-feed-after-redis-recovery.json" >/dev/null
+jq -e '.posts | type == "array"' "$RUNNER_TEMP/reliability-feed-after-redis-recovery.json" >/dev/null
 wait_gateway_status /api/v1/plans 200
 echo "Recommendation feed remained available during Redis outage and after Redis recovery"
 
