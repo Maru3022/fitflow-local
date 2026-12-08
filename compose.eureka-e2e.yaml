@@ -192,6 +192,7 @@ services:
     environment:
       SERVER_PORT: "8035"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_FLYWAY_ENABLED: "true"
       DB_URL: jdbc:postgresql://postgres:5432/trains_db
       DB_USERNAME: fitflow
       DB_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
