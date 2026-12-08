@@ -196,11 +196,15 @@ wait_for_trains_registration() {
   # previous process cannot satisfy the recovery assertion.
   for attempt in $(seq 1 90); do
     registry_json="$(curl --fail --silent --show-error -H 'Accept: application/json' \
-      http://127.0.0.1:18761/eureka/apps/TRAINS-SERVICE || true)"
+      http://127.0.0.1:18761/eureka/apps || true)"
     current_instance="$(jq -c --arg hostname "$hostname" --argjson started "$registration_started_at_ms" '
-      (.application.instance // [] | if type == "array" then . else [.] end)
-      | map(select((.instanceId // "") | startswith($hostname)))
-      | map(select(((.lastDirtyTimestamp // 0) | tonumber) > $started))
+      [
+        (.applications.application // [] | if type == "array" then .[] else . end)
+        | select((.name // "") == "TRAINS-SERVICE")
+        | (.instance // [] | if type == "array" then .[] else . end)
+        | select((.instanceId // "") | startswith($hostname))
+        | select(((.lastDirtyTimestamp // 0) | tonumber) > $started)
+      ]
       | sort_by(.lastDirtyTimestamp)
       | if length == 0 then empty else last end
     ' <<<"$registry_json" 2>/dev/null || true)"
@@ -221,8 +225,12 @@ wait_for_trains_registration() {
   echo "Fresh Trains-Service instance $hostname did not become UP in Eureka (last status: $instance_status, lastDirtyTimestamp: $instance_dirty_timestamp)" >&2
   echo "Current Trains-Service registry entry:" >&2
   jq --arg hostname "$hostname" '
-    (.application.instance // [] | if type == "array" then . else [.] end)
-    | map(select((.instanceId // "") | startswith($hostname)))
+    [
+      (.applications.application // [] | if type == "array" then .[] else . end)
+      | select((.name // "") == "TRAINS-SERVICE")
+      | (.instance // [] | if type == "array" then .[] else . end)
+      | select((.instanceId // "") | startswith($hostname))
+    ]
   ' <<<"$registry_json" >&2 || true
   echo "Trains-Service actuator health at failure:" >&2
   docker compose -f compose.eureka-e2e.yaml exec -T trains-service \
