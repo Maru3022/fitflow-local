@@ -185,43 +185,55 @@ wait_for_circuit_state() {
 }
 
 wait_for_trains_registration() {
-  local container_id hostname registry_json instance_status
+  local registration_started_at_ms=$1
+  local container_id hostname registry_json current_instance instance_status instance_dirty_timestamp
   container_id="$(docker compose -f compose.eureka-e2e.yaml ps -q trains-service)"
   test -n "$container_id"
   hostname="$(docker inspect --format '{{.Config.Hostname}}' "$container_id")"
 
-  for attempt in $(seq 1 60); do
+  # A stopped/restarted Compose container keeps the same hostname and Eureka
+  # instanceId. Require a fresh lastDirtyTimestamp so a stale lease from the
+  # previous process cannot satisfy the recovery assertion.
+  for attempt in $(seq 1 90); do
     registry_json="$(curl --fail --silent --show-error -H 'Accept: application/json' \
       http://127.0.0.1:18761/eureka/apps/TRAINS-SERVICE || true)"
-    instance_status="$(jq -r --arg hostname "$hostname" '
+    current_instance="$(jq -c --arg hostname "$hostname" --argjson started "$registration_started_at_ms" '
       (.application.instance // [] | if type == "array" then . else [.] end)
       | map(select((.instanceId // "") | startswith($hostname)))
-      | if length == 0 then "MISSING" else map(.status) | join(",") end
-    ' <<<"$registry_json" 2>/dev/null || echo "UNKNOWN")"
+      | map(select(((.lastDirtyTimestamp // 0) | tonumber) > $started))
+      | sort_by(.lastDirtyTimestamp)
+      | if length == 0 then empty else last end
+    ' <<<"$registry_json" 2>/dev/null || true)"
+    instance_status="$(jq -r '.status // "MISSING"' <<<"\${current_instance:-{}}" 2>/dev/null || echo "UNKNOWN")"
+    instance_dirty_timestamp="$(jq -r '.lastDirtyTimestamp // "n/a"' <<<"\${current_instance:-{}}" 2>/dev/null || echo "n/a")"
 
-    if jq -e --arg hostname "$hostname" '
-      (.application.instance // [] | if type == "array" then . else [.] end)
-      | any(.[]; (.instanceId // "" | startswith($hostname)) and .status == "UP")
-    ' <<<"$registry_json" >/dev/null 2>&1; then
-      echo "Current Trains-Service instance $hostname registered UP in Eureka"
+    if [ "$instance_status" = "UP" ]; then
+      echo "Fresh Trains-Service instance $hostname registered UP in Eureka (lastDirtyTimestamp=$instance_dirty_timestamp)"
       return 0
     fi
 
     if (( attempt % 10 == 0 )); then
-      echo "Waiting for current Trains-Service instance $hostname to become UP (registry status: $instance_status)"
+      echo "Waiting for fresh Trains-Service registration (status: $instance_status, lastDirtyTimestamp: $instance_dirty_timestamp)"
     fi
     sleep 2
   done
 
-  echo "Current Trains-Service instance $hostname did not become UP in Eureka (last status: $instance_status)" >&2
+  echo "Fresh Trains-Service instance $hostname did not become UP in Eureka (last status: $instance_status, lastDirtyTimestamp: $instance_dirty_timestamp)" >&2
+  echo "Current Trains-Service registry entry:" >&2
+  jq --arg hostname "$hostname" '
+    (.application.instance // [] | if type == "array" then . else [.] end)
+    | map(select((.instanceId // "") | startswith($hostname)))
+  ' <<<"$registry_json" >&2 || true
   echo "Trains-Service actuator health at failure:" >&2
   docker compose -f compose.eureka-e2e.yaml exec -T trains-service \
     wget -q -O - http://127.0.0.1:8035/actuator/health >&2 || true
+  echo "Trains-Service readiness health at failure:" >&2
+  docker compose -f compose.eureka-e2e.yaml exec -T trains-service \
+    wget -q -O - http://127.0.0.1:8035/actuator/health/readiness >&2 || true
   echo "Trains-Service container health:" >&2
   docker inspect --format '{{json .State.Health}}' "$container_id" >&2 || true
   return 1
 }
-
 echo "Verifying explicit CircuitBreaker state transitions"
 docker compose -f compose.eureka-e2e.yaml stop trains-service
 for attempt in $(seq 1 10); do
@@ -230,10 +242,12 @@ for attempt in $(seq 1 10); do
   sleep 0.3
 done
 wait_for_circuit_state open
+trains_restart_started_at_ms="$(date +%s%3N)"
 docker compose -f compose.eureka-e2e.yaml up -d --wait --wait-timeout 180 trains-service
-wait_for_trains_registration
-# Eureka can report UP before the Gateway Eureka client and LoadBalancer cache
-# have refreshed. Do not spend a HALF_OPEN probe against a stale service list.
+wait_for_trains_registration "$trains_restart_started_at_ms"
+# Eureka's health handler can initially publish DOWN while the application
+# starts. Wait for a fresh UP registration (not the previous process's lease),
+# then allow two Gateway registry-fetch/cache TTL intervals before probing.
 sleep 10
 wait_for_circuit_state half_open
 for attempt in 1 2 3; do
