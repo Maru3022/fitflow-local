@@ -147,3 +147,22 @@ for _ in $(seq 1 30); do
 done
 "${compose[@]}" logs --no-color training-service 2>/dev/null |
   grep -F "Received TrainingCreatedEvent" >/dev/null
+
+printf '{"trainingId":"%s","userId":"%s","trainingDate":"%s","trainingName":"Block 3 integrated workout"}' \
+  "$training_id" "$user_id" "$training_date" |
+  "${compose[@]}" exec -T kafka \
+    /opt/kafka/bin/kafka-console-producer.sh \
+      --bootstrap-server localhost:9092 --topic training.created
+
+for _ in $(seq 1 30); do
+  delivered_count="$("${compose[@]}" logs --no-color training-service 2>/dev/null |
+    grep -F "Received TrainingCreatedEvent" |
+    grep -F "$training_id" |
+    wc -l | tr -d ' ')"
+  if [ "${delivered_count:-0}" -ge 2 ]; then
+    echo "Kafka training.created repeat delivery reached the real Training-Service consumer"
+    break
+  fi
+  sleep 2
+done
+test "${delivered_count:-0}" -ge 2
