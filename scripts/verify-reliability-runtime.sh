@@ -38,11 +38,12 @@ wait_gateway_status() {
 kafka_outage_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${compose[@]}" stop kafka
 sleep 5
+plan_payload="$(jq -nc '{name:"Kafka outage plan",category:"Recovery",durationMinutes:30}')"
 plan_during_kafka="$(curl --silent --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/reliability-plan-kafka.json" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $E2E_JWT_TOKEN" \
-  -d "{\\"name\\":\\"Kafka outage plan\\",\\"category\\":\\"Recovery\\",\\"durationMinutes\\":30}" \
+  -d "$plan_payload" \
   "$gateway_url/api/v1/plans")"
 test "$plan_during_kafka" = "201"
 kafka_outage_plan_id="$(jq -er '.id | tostring | select(test("^[0-9]+$"))' "$RUNNER_TEMP/reliability-plan-kafka.json")"
@@ -73,7 +74,7 @@ test "$outbox_status" = "SENT" || {
 }
 kafka_messages="$("${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic train-events --from-beginning --timeout-ms 10000 2>/dev/null || true)"
-printf '%s\n' "$kafka_messages" | grep -F "\\"trainId\\":\\"$kafka_outage_plan_id\\"" >/dev/null
+printf '%s\\n' "$kafka_messages" | jq -e --arg id "$kafka_outage_plan_id" 'select(.trainId == $id)' >/dev/null
 echo "Trains outbox event for plan $kafka_outage_plan_id was persisted during outage and observed in Kafka after recovery"
 
 "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U fitflow -d trains_db \
