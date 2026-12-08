@@ -193,7 +193,8 @@ wait_for_trains_registration() {
 
   # A stopped/restarted Compose container keeps the same hostname and Eureka
   # instanceId. Require a fresh lastDirtyTimestamp so a stale lease from the
-  # previous process cannot satisfy the recovery assertion.
+  # previous process cannot satisfy the recovery assertion. Query the full
+  # registry endpoint consumed by EurekaDiscoveryClient, not the per-app view.
   for attempt in $(seq 1 90); do
     registry_json="$(curl --fail --silent --show-error -H 'Accept: application/json' \
       http://127.0.0.1:18761/eureka/apps || true)"
