@@ -246,19 +246,57 @@ trains_restart_started_at_ms="$(date +%s%3N)"
 docker compose -f compose.eureka-e2e.yaml up -d --wait --wait-timeout 180 trains-service
 wait_for_trains_registration "$trains_restart_started_at_ms"
 # Eureka's health handler can initially publish DOWN while the application
-# starts. Wait for a fresh UP registration (not the previous process's lease),
-# then allow two Gateway registry-fetch/cache TTL intervals before probing.
-sleep 10
-wait_for_circuit_state half_open
+# starts. The Gateway's Eureka client refreshes the full registry every 5s and
+# its LoadBalancer cache is disabled, but recovery is still asynchronous.
+# Probe only while the breaker is HALF_OPEN (or CLOSED), allowing bounded
+# retries across complete OPEN -> HALF_OPEN cycles instead of assuming that
+# Eureka UP means the Gateway has already consumed the new registry snapshot.
+recovery_succeeded=false
+saw_half_open=false
+for attempt in $(seq 1 90); do
+  half_open_value="$(circuit_state_value half_open 2>/dev/null || echo 0)"
+  closed_value="$(circuit_state_value closed 2>/dev/null || echo 0)"
+  open_value="$(circuit_state_value open 2>/dev/null || echo 0)"
+
+  if jq -en --argjson value "$half_open_value" '$value >= 1' >/dev/null; then
+    saw_half_open=true
+    status="$(gateway_status /api/v1/plans)"
+    echo "Circuit recovery probe $attempt in HALF_OPEN returned HTTP $status"
+  elif jq -en --argjson value "$closed_value" '$value >= 1' >/dev/null; then
+    status="$(gateway_status /api/v1/plans)"
+    echo "Circuit recovery probe $attempt in CLOSED returned HTTP $status"
+    if [ "$status" = "200" ]; then
+      recovery_succeeded=true
+      break
+    fi
+  elif jq -en --argjson value "$open_value" '$value >= 1' >/dev/null; then
+    if (( attempt % 10 == 0 )); then
+      echo "Circuit remains OPEN while waiting for the next bounded recovery probe"
+    fi
+  else
+    echo "Circuit state metrics are not yet reporting a stable state (attempt $attempt)"
+  fi
+
+  sleep 1
+done
+
+test "$saw_half_open" = true || {
+  echo "CircuitBreaker never entered HALF_OPEN after Trains-Service re-registration" >&2
+  exit 1
+}
+test "$recovery_succeeded" = true || {
+  echo "Gateway did not recover Trains-Service routing to HTTP 200 within 90 recovery checks" >&2
+  exit 1
+}
+wait_for_circuit_state closed
 for attempt in 1 2 3; do
   status="$(gateway_status /api/v1/plans)"
   test "$status" = "200" || {
-    echo "Circuit half-open probe $attempt returned HTTP $status" >&2
+    echo "Gateway returned HTTP $status after CircuitBreaker recovery (probe $attempt)" >&2
     exit 1
   }
 done
-wait_for_circuit_state closed
-echo "CircuitBreaker state transition OPEN -> HALF_OPEN -> CLOSED verified"
+echo "CircuitBreaker state transition OPEN -> HALF_OPEN -> CLOSED verified with stable Gateway routing"
 
 echo "Verifying PostgreSQL business-row persistence across restart"
 plan_status="$(curl --silent --connect-timeout 3 --max-time 20 \
