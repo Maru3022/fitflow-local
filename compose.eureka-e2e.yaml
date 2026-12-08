@@ -7,9 +7,8 @@ services:
       POSTGRES_USER: fitflow
       POSTGRES_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
       POSTGRES_DB: postgres
-    tmpfs:
-      - /var/lib/postgresql/data:rw,size=512m
     volumes:
+      - postgres-data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U fitflow -d postgres"]
@@ -24,8 +23,8 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
-    tmpfs:
-      - /usr/share/elasticsearch/data:rw,size=1g
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS \"http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s\""]
       interval: 10s
@@ -73,6 +72,7 @@ services:
     environment:
       SERVER_PORT: "8761"
       EUREKA_SERVER_EVICTION_INTERVAL_TIMER_IN_MS: "5000"
+      EUREKA_SERVER_RESPONSE_CACHE_UPDATE_INTERVAL_MS: "5000"
     ports:
       - 127.0.0.1:18761:8761
     healthcheck:
@@ -193,6 +193,7 @@ services:
     environment:
       SERVER_PORT: "8035"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_FLYWAY_ENABLED: "true"
       DB_URL: jdbc:postgresql://postgres:5432/trains_db
       DB_USERNAME: fitflow
       DB_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
@@ -287,3 +288,7 @@ services:
       retries: 30
       start_period: 30s
     mem_limit: 256m
+
+volumes:
+  postgres-data:
+  elasticsearch-data:

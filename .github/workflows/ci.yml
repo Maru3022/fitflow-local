@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime]
   push:
     branches: [main]
   workflow_dispatch:
@@ -355,9 +355,7 @@ jobs:
         run: |
           docker compose -f compose.eureka-e2e.yaml config --quiet
           docker compose -f compose.eureka-e2e.yaml config --format json > "$RUNNER_TEMP/eureka-e2e-compose.json"
-          jq -e '(.volumes // {} | length) == 0' "$RUNNER_TEMP/eureka-e2e-compose.json"
-          jq -e '[.services[].volumes[]? | select(.type == "volume")] | length == 0' \
-            "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '(.volumes | keys) == ["elasticsearch-data", "postgres-data"]' "$RUNNER_TEMP/eureka-e2e-compose.json"
           jq -e '(.services["api-gateway"].environment | has("TRAINING_SERVICE_URI") | not)
             and (.services["api-gateway"].environment | has("TRAINS_SERVICE_URI") | not)' \
             "$RUNNER_TEMP/eureka-e2e-compose.json"
@@ -388,6 +386,19 @@ jobs:
           test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
           test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
           test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
+      - name: Run pinned Recommendation-Service unit tests
+        working-directory: integration/recommendation-service
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-21 \
+            -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
       - name: Build pinned service images sequentially
         run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
       - name: Run real Eureka registration, routing, and recovery scenario
@@ -522,6 +533,7 @@ jobs:
           export E2E_JWT_TOKEN="$jwt"
           bash ./scripts/verify-observability-runtime.sh
           bash ./scripts/verify-integrated-runtime.sh
+          bash ./scripts/verify-reliability-runtime.sh
 
           wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
