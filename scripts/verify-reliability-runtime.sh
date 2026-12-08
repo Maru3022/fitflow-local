@@ -7,6 +7,12 @@ set -Eeuo pipefail
 gateway_url=http://127.0.0.1:18075
 compose=(docker compose -f compose.eureka-e2e.yaml)
 
+outbox_table="$("${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -Atqc "SELECT to_regclass('public.outbox_events')")"
+test "$outbox_table" = "outbox_events"
+flyway_version="$("${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -Atqc "SELECT version FROM public.flyway_schema_history WHERE version = '1.0.1' AND success")"
+test "$flyway_version" = "1.0.1"
+echo "Trains Flyway migration 1.0.1 and outbox_events table are present"
+
 gateway_status() {
   curl --silent --connect-timeout 2 --max-time 12 \
     --output /dev/null --write-out '%{http_code}' \
@@ -39,6 +45,7 @@ test "$(gateway_status /api/v1/plans)" != "200"
 wait_gateway_status /api/v1/plans 200
 echo "Circuit breaker fallback and Trains-Service recovery completed"
 
+kafka_outage_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${compose[@]}" stop kafka
 sleep 5
 plan_during_kafka="$(curl --silent --connect-timeout 3 --max-time 20 \
@@ -57,22 +64,23 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 for _ in $(seq 1 60); do
-  if "${compose[@]}" logs --no-color trains-service 2>/dev/null |
+  if "${compose[@]}" logs --since "$kafka_outage_started_at" --no-color trains-service 2>/dev/null |
     grep -E "Outbox event .* sent to topic" >/dev/null; then
     echo "Trains outbox recovered after Kafka outage"
     break
   fi
   sleep 2
 done
-"${compose[@]}" logs --no-color trains-service 2>/dev/null |
+"${compose[@]}" logs --since "$kafka_outage_started_at" --no-color trains-service 2>/dev/null |
   grep -E "Outbox event .* sent to topic" >/dev/null
 
 "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U fitflow -d trains_db \
   -c "SELECT to_regclass('public.train'), to_regclass('public.outbox_events');" \
   >/dev/null
-"${compose[@]}" restart postgres
+"${compose[@]}" stop postgres
 postgres_down_status="$(gateway_status /api/v1/plans)"
 test "$postgres_down_status" != "200"
+"${compose[@]}" start postgres
 for _ in $(seq 1 60); do
   if "${compose[@]}" exec -T postgres pg_isready -U fitflow -d postgres >/dev/null 2>&1; then
     break
