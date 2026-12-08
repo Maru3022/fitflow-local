@@ -48,7 +48,14 @@ plan_during_kafka="$(curl --silent --connect-timeout 3 --max-time 20 \
   -d "{\"name\":\"Kafka outage plan\",\"category\":\"Recovery\",\"durationMinutes\":30}" \
   "$gateway_url/api/v1/plans")"
 test "$plan_during_kafka" = "201"
-"${compose[@]}" up -d --wait --wait-timeout 180 kafka
+"${compose[@]}" start kafka
+for _ in $(seq 1 60); do
+  if "${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+    --bootstrap-server localhost:9092 --list >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
 for _ in $(seq 1 60); do
   if "${compose[@]}" logs --no-color trains-service 2>/dev/null |
     grep -E "Outbox event .* sent to topic" >/dev/null; then
@@ -64,7 +71,13 @@ done
 sleep 5
 postgres_down_status="$(gateway_status /api/v1/plans)"
 test "$postgres_down_status" != "200"
-"${compose[@]}" up -d --wait --wait-timeout 180 postgres
+"${compose[@]}" start postgres
+for _ in $(seq 1 60); do
+  if "${compose[@]}" exec -T postgres pg_isready -U fitflow -d postgres >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
 "${compose[@]}" exec -T postgres pg_isready -U fitflow -d postgres >/dev/null
 wait_gateway_status /api/v1/plans 200
 echo "PostgreSQL outage isolated and recovery preserved HTTP availability"
@@ -73,7 +86,13 @@ echo "PostgreSQL outage isolated and recovery preserved HTTP availability"
 sleep 5
 redis_down_status="$(gateway_status /api/v1/plans)"
 test "$redis_down_status" != "200"
-"${compose[@]}" up -d --wait --wait-timeout 180 redis
+"${compose[@]}" start redis
+for _ in $(seq 1 60); do
+  if "${compose[@]}" exec -T redis redis-cli ping 2>/dev/null | grep -q PONG; then
+    break
+  fi
+  sleep 2
+done
 wait_gateway_status /api/v1/plans 200
 echo "Redis outage degraded safely and recovered"
 
@@ -86,7 +105,14 @@ post_down_status="$(curl --silent --connect-timeout 3 --max-time 20 \
   -d '{"authorDisplayName":"Reliability","text":"Elasticsearch outage","postType":"FREEFORM","visibility":"PUBLIC"}' \
   "$gateway_url/api/v1/posts")"
 test "$post_down_status" != "201"
-"${compose[@]}" up -d --wait --wait-timeout 180 elasticsearch
+"${compose[@]}" start elasticsearch
+for _ in $(seq 1 60); do
+  if "${compose[@]}" exec -T elasticsearch curl -fsS \
+    'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' >/dev/null 2>&1; then
+    break
+  fi
+  sleep 2
+done
 for _ in $(seq 1 60); do
   post_recovery_status="$(curl --silent --connect-timeout 3 --max-time 20 \
     -o "$RUNNER_TEMP/reliability-post-es-recovery.json" -w '%{http_code}' \
