@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 : "${E2E_JWT_TOKEN:?missing smoke JWT}"
+: "${E2E_INTERNAL_GATEWAY_SECRET:?missing internal gateway secret}"
 : "${RUNNER_TEMP:?missing runner temporary directory}"
 
 gateway_url=http://127.0.0.1:18075
@@ -33,17 +34,6 @@ wait_gateway_status() {
   echo "Gateway $path did not recover to $expected (last $status)" >&2
   return 1
 }
-
-"${compose[@]}" stop trains-service
-sleep 3
-for _ in $(seq 1 6); do
-  status="$(gateway_status /api/v1/plans)"
-  echo "Circuit fault probe status=$status"
-done
-test "$(gateway_status /api/v1/plans)" != "200"
-"${compose[@]}" up -d --wait --wait-timeout 180 trains-service
-wait_gateway_status /api/v1/plans 200
-echo "Circuit breaker fallback and Trains-Service recovery completed"
 
 kafka_outage_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${compose[@]}" stop kafka
@@ -205,6 +195,9 @@ done
 wait_for_circuit_state open
 docker compose -f compose.eureka-e2e.yaml up -d --wait --wait-timeout 180 trains-service
 wait_for_trains_registration
+# Eureka can report UP before the Gateway Eureka client and LoadBalancer cache
+# have refreshed. Do not spend a HALF_OPEN probe against a stale service list.
+sleep 10
 wait_for_circuit_state half_open
 for attempt in 1 2 3; do
   status="$(gateway_status /api/v1/plans)"
