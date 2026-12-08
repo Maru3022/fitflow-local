@@ -522,6 +522,7 @@ jobs:
           export E2E_JWT_TOKEN="$jwt"
           bash ./scripts/verify-observability-runtime.sh
           bash ./scripts/verify-integrated-runtime.sh
+          bash ./scripts/verify-reliability-runtime.sh
 
           wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \

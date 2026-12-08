@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/block3-eureka-registration",
-      "sha": "ead088dbd51394d05b412c5a6a8431fa339c883c",
+      "branch": "fix/block4-kafka-reliability",
+      "sha": "1b4f9df690deb9231327c1642d963a87a4d3b2ce",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
     }
@@ -47,8 +47,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "feat/gateway-boot4-eureka-discovery",
-      "sha": "49316e41d97fa90835b6299e15c9d3778316b3d1",
+      "branch": "fix/block4-gateway-transient-retry",
+      "sha": "1dd4eb19e20d9063e59fb589ff91b00004c06718",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
