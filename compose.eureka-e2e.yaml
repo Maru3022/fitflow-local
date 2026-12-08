@@ -23,8 +23,8 @@ services:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: -Xms512m -Xmx512m
-    tmpfs:
-      - /usr/share/elasticsearch/data:rw,size=1g
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS \"http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s\""]
       interval: 10s
@@ -291,3 +291,4 @@ services:
 
 volumes:
   postgres-data:
+  elasticsearch-data:
