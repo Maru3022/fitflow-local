@@ -361,6 +361,9 @@ jobs:
           jq -e '(.services["api-gateway"].environment | has("TRAINING_SERVICE_URI") | not)
             and (.services["api-gateway"].environment | has("TRAINS_SERVICE_URI") | not)' \
             "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '.services["recommendation-service"].environment
+            | has("INTERNAL_GATEWAY_SECRET")' \
+            "$RUNNER_TEMP/eureka-e2e-compose.json"
           if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
             echo "The unique E2E network already exists; refusing to reuse it." >&2
             exit 1
