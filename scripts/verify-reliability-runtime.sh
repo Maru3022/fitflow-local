@@ -135,7 +135,7 @@ echo "Elasticsearch outage and re-indexing recovery completed"
 "${compose[@]}" stop recommendation-service
 "${compose[@]}" up -d --wait --wait-timeout 180 recommendation-service
 for _ in $(seq 1 60); do
-  status="$(gateway_status /api/v1/feed/personalized?page=0&size=20)"
+  status="$(gateway_status '/api/v1/feed/personalized?page=0&size=20')"
   if [ "$status" = "200" ]; then
     echo "Recommendation-Service restart recovered feed endpoint"
     break
