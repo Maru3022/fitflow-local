@@ -209,8 +209,14 @@ wait_for_trains_registration() {
       | sort_by(.lastDirtyTimestamp)
       | if length == 0 then empty else last end
     ' <<<"$registry_json" 2>/dev/null || true)"
-    instance_status="$(jq -r '.status // "MISSING"' <<<"${current_instance:-{}}" 2>/dev/null || echo "UNKNOWN")"
-    instance_dirty_timestamp="$(jq -r '.lastDirtyTimestamp // "n/a"' <<<"${current_instance:-{}}" 2>/dev/null || echo "n/a")"
+    # Bash's ${value:-{}} expansion appends an extra closing brace to a
+    # non-empty value (for example, valid JSON becomes invalid JSON). Keep the
+    # empty-object fallback explicit so jq receives exactly one JSON document.
+    if [ -z "$current_instance" ]; then
+      current_instance='{}'
+    fi
+    instance_status="$(jq -r '.status // "MISSING"' <<<"$current_instance")"
+    instance_dirty_timestamp="$(jq -r '.lastDirtyTimestamp // "n/a"' <<<"$current_instance")"
 
     if [ "$instance_status" = "UP" ]; then
       echo "Fresh Trains-Service instance $hostname registered UP in Eureka (lastDirtyTimestamp=$instance_dirty_timestamp)"
