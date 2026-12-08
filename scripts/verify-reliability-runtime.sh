@@ -42,9 +42,10 @@ plan_during_kafka="$(curl --silent --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/reliability-plan-kafka.json" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $E2E_JWT_TOKEN" \
-  -d "{\"name\":\"Kafka outage plan\",\"category\":\"Recovery\",\"durationMinutes\":30}" \
+  -d "{\\"name\\":\\"Kafka outage plan\\",\\"category\\":\\"Recovery\\",\\"durationMinutes\\":30}" \
   "$gateway_url/api/v1/plans")"
 test "$plan_during_kafka" = "201"
+kafka_outage_plan_id="$(jq -er '.id | tostring | select(test("^[0-9]+$"))' "$RUNNER_TEMP/reliability-plan-kafka.json")"
 "${compose[@]}" start kafka
 for _ in $(seq 1 60); do
   if "${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-topics.sh \
@@ -53,16 +54,27 @@ for _ in $(seq 1 60); do
   fi
   sleep 2
 done
+"${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-topics.sh \
+  --bootstrap-server localhost:9092 --list >/dev/null
+outbox_status=UNKNOWN
 for _ in $(seq 1 60); do
-  if "${compose[@]}" logs --since "$kafka_outage_started_at" --no-color trains-service 2>/dev/null |
-    grep -E "Outbox event .* sent to topic" >/dev/null; then
-    echo "Trains outbox recovered after Kafka outage"
+  outbox_status="$("${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -Atqc \
+    "SELECT status FROM outbox_events WHERE aggregate_id = '$kafka_outage_plan_id' AND topic = 'train-events' ORDER BY created_at DESC LIMIT 1")"
+  if [ "$outbox_status" = "SENT" ]; then
     break
   fi
   sleep 2
 done
-"${compose[@]}" logs --since "$kafka_outage_started_at" --no-color trains-service 2>/dev/null |
-  grep -E "Outbox event .* sent to topic" >/dev/null
+test "$outbox_status" = "SENT" || {
+  echo "Outbox event for plan $kafka_outage_plan_id did not reach SENT after Kafka recovery (status: $outbox_status)" >&2
+  "${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -c \
+    "SELECT id, aggregate_id, topic, status, retry_count, error_message FROM outbox_events WHERE aggregate_id = '$kafka_outage_plan_id'" >&2
+  exit 1
+}
+kafka_messages="$("${compose[@]}" exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --bootstrap-server localhost:9092 --topic train-events --from-beginning --timeout-ms 10000 2>/dev/null || true)"
+printf '%s\n' "$kafka_messages" | grep -F "\\"trainId\\":\\"$kafka_outage_plan_id\\"" >/dev/null
+echo "Trains outbox event for plan $kafka_outage_plan_id was persisted during outage and observed in Kafka after recovery"
 
 "${compose[@]}" exec -T postgres psql -X -v ON_ERROR_STOP=1 -U fitflow -d trains_db \
   -c "SELECT to_regclass('public.train'), to_regclass('public.outbox_events');" \
