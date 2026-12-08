@@ -355,8 +355,8 @@ jobs:
         run: |
           docker compose -f compose.eureka-e2e.yaml config --quiet
           docker compose -f compose.eureka-e2e.yaml config --format json > "$RUNNER_TEMP/eureka-e2e-compose.json"
-          jq -e '(.volumes // {} | length) == 0' "$RUNNER_TEMP/eureka-e2e-compose.json"
-          jq -e '[.services[].volumes[]? | select(.type == "volume")] | length == 0' \
+          jq -e '(.volumes | keys) == ["postgres-data"]' "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '[.services[].volumes[]? | select(.type == "bind")] | length == 0' \
             "$RUNNER_TEMP/eureka-e2e-compose.json"
           jq -e '(.services["api-gateway"].environment | has("TRAINING_SERVICE_URI") | not)
             and (.services["api-gateway"].environment | has("TRAINS_SERVICE_URI") | not)' \
