@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "security/upgrade-vulnerable-dependencies",
-      "sha": "34ebe98041505d9b2e996010ac80118d79039676",
+      "sha": "dd897c649096f10f71354864e430f0cb2c6d50dc",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
@@ -91,7 +91,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "security/disable-service-account-token",
-      "sha": "a5c594f87ce2653837166cb95c200f54a17acca3",
+      "sha": "8c0554b5cffe6ad16c29585d5c9df98bdf5303b2",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
