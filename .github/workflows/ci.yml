@@ -418,7 +418,25 @@ jobs:
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
+          for service in "${services[@]}"; do
+            log="$RUNNER_TEMP/docker-build-${service}.log"
+            echo "::group::Build ${service}"
+            set +e
+            docker compose --progress plain -f compose.eureka-e2e.yaml build "${service}" >"$log" 2>&1
+            status=$?
+            set -e
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Docker build failed for ${service}; showing redacted tail."
+              tail -n 250 "$log" | sed -E 's/((password|token|secret|authorization)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig'
+              exit "$status"
+            fi
+            echo "Successfully built ${service}"
+            echo "::endgroup::"
+          done
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
