@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "8f5c666a4bd6bc9fccdbd1d0e15b94ff3fe7b935",
+      "sha": "1df10c942f5e90ccb5f14c5dce12eac9092abc22",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
