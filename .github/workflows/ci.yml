@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images]
   push:
     branches: [main]
   workflow_dispatch:
@@ -400,7 +400,7 @@ jobs:
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
+        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
