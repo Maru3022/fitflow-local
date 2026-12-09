@@ -458,9 +458,23 @@ jobs:
             scan_status=$?
             set -e
             if [ -s "$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json" ]; then
-              jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? | ["CVE", .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "no-fixed-version"), .Severity, $target] | @tsv' \
-                "$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json" |
-                sed 's/^/Trivy finding: /'
+              report="$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json"
+              jq -r '
+                [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
+                "Trivy summary: total=\($vulnerabilities | length) critical=\([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length) high=\([$vulnerabilities[] | select(.Severity == "HIGH")] | length)",
+                ($vulnerabilities
+                  | sort_by(if .Severity == "CRITICAL" then 0 else 1 end)
+                  | .[:40][]
+                  | ["CVE", .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "no-fixed-version"), .Severity]
+                  | @tsv)
+              ' "$report" | sed 's/^/Trivy: /'
+              {
+                echo "### ${service} image scan"
+                jq -r '
+                  [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
+                  "- Total: \($vulnerabilities | length); CRITICAL: \([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length); HIGH: \([$vulnerabilities[] | select(.Severity == "HIGH")] | length)"
+                ' "$report"
+              } >> "$GITHUB_STEP_SUMMARY"
             fi
             if [ "$scan_status" -ne 0 ]; then
               echo "::error::HIGH or CRITICAL vulnerabilities detected in ${image}."
