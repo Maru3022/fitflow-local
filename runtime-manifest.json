@@ -119,7 +119,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "security/k8s-readonly-runtime",
-      "sha": "8e4f6fe2f223675a7d17f9767cafbeeaa153ceb1",
+      "sha": "5ee6afb5de287663259d06439fb2bbf1be71d386",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
