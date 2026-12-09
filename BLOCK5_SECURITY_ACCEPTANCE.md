@@ -8,13 +8,15 @@ Block 5 performs hosted, isolated security checks against the pinned FitFlow run
 - The profile owner can access its own profile.
 - A USER cannot read another user's profile or enumerate users.
 - Non-admin role boundaries are tested through the public API Gateway.
+- Direct requests to Training-Service and Trains-Service cannot forge Gateway identity headers without the internal shared secret.
 
 ## API security
 
 - Invalid training payloads return controlled HTTP 400 responses.
 - Error bodies are checked against stack traces and implementation-sensitive text.
 - Trusted and untrusted CORS origins are checked through preflight requests.
-- The Gateway's public management surface is checked for the `/actuator/env` endpoint.
+- Sensitive Gateway management endpoints are checked for public exposure.
+- Training-Service and Trains-Service management endpoints are checked from inside the isolated service network.
 - Ephemeral PostgreSQL, JWT, and internal Gateway secrets are checked against container logs.
 
 ## Runtime boundaries
