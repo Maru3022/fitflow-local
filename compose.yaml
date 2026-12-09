@@ -545,7 +545,7 @@
       "build": {
         "context": "../Recommendation-Service/frontend",
         "args": {
-          "REACT_APP_API_URL": "/"
+          "VITE_API_URL": "/"
         }
       },
       "ports": [
