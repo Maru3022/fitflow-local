@@ -480,16 +480,26 @@ services:
 
   frontend:
     image: ${E2E_PROJECT_NAME}-frontend
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=16m
+      - /var/cache/nginx:rw,nosuid,size=16m
+      - /var/run:rw,nosuid,size=4m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
     build:
       context: ./integration/recommendation-service/frontend
       dockerfile: Dockerfile
     ports:
-      - 127.0.0.1:18080:80
+      - 127.0.0.1:18080:8080
     depends_on:
       api-gateway:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]
       interval: 5s
       timeout: 5s
       retries: 30
