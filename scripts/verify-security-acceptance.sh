@@ -22,8 +22,76 @@ register_user() {
 http_request() {
   local output=$1
   shift
-  curl -sS --connect-timeout 3 --max-time 20 \
-    -o "$output" -w '%{http_code}' "$@"
+  local status rc
+  set +e
+  status="$(curl -sS --connect-timeout 3 --max-time 20 \
+    --output "$output" --write-out '%{http_code}' "$@" 2>>"$RUNNER_TEMP/security-curl-errors.log")"
+  rc=$?
+  set -e
+  if [ "$rc" -ne 0 ] || [[ ! "$status" =~ ^[0-9]{3}$ ]] || [ "$status" = "000" ]; then
+    echo "INCONCLUSIVE: HTTP request failed before a valid status was received (curl=$rc status=$status)" >&2
+    exit 1
+  fi
+  printf '%s' "$status"
+}
+
+probe_gateway_actuator() {
+  local path=$1
+  local body="$RUNNER_TEMP/security-actuator-$(printf '%s' "$path" | tr '/:' '__').body"
+  local status
+  status="$(http_request "$body" "$gateway_url$path")"
+  case "$status" in
+    401|403|404)
+      echo "Gateway $path denied safely with HTTP $status"
+      ;;
+    200)
+      echo "FAIL: Gateway publicly exposed $path with HTTP 200" >&2
+      exit 1
+      ;;
+    500|502|503|504)
+      echo "FAIL: Gateway $path returned HTTP $status instead of a security denial" >&2
+      exit 1
+      ;;
+    *)
+      echo "FAIL: Gateway $path returned unexpected HTTP $status" >&2
+      exit 1
+      ;;
+  esac
+}
+
+probe_container_actuator() {
+  local service=$1
+  local port=$2
+  local path=$3
+  local response status
+  set +e
+  response="$("${compose[@]}" exec -T "$service" \
+    sh -c "wget -S -O /tmp/fitflow-actuator-probe 'http://127.0.0.1:${port}${path}' 2>&1 || true")"
+  set -e
+  status="$(printf '%s\n' "$response" |
+    sed -n 's/.*HTTP\/[0-9.]*[[:space:]]\([0-9][0-9][0-9]\).*/\1/p' |
+    head -n 1)"
+  if [[ ! "$status" =~ ^[0-9]{3}$ ]]; then
+    echo "INCONCLUSIVE: $service$path returned no parseable HTTP status" >&2
+    exit 1
+  fi
+  case "$status" in
+    401|403|404)
+      echo "$service $path denied safely with HTTP $status"
+      ;;
+    200)
+      echo "FAIL: $service publicly exposed $path with HTTP 200" >&2
+      exit 1
+      ;;
+    500|502|503|504)
+      echo "FAIL: $service $path returned HTTP $status instead of a security denial" >&2
+      exit 1
+      ;;
+    *)
+      echo "FAIL: $service $path returned unexpected HTTP $status" >&2
+      exit 1
+      ;;
+  esac
 }
 
 assert_controlled_error() {
@@ -83,6 +151,18 @@ user_a="$(register_user block5_a)"
 token_a="$(jq -er '.accessToken' <<<"$user_a")"
 user_a_id="$(jq -er '.user.id' <<<"$user_a")"
 
+if [[ "$token_a" == *A ]]; then
+  tampered_token="${token_a%?}B"
+else
+  tampered_token="${token_a%?}A"
+fi
+tampered_status="$(http_request "$RUNNER_TEMP/security-tampered.json" \
+  -H "Authorization: Bearer $tampered_token" \
+  "$gateway_url/api/v1/users/me")"
+test "$tampered_status" = "401"
+assert_controlled_error "$RUNNER_TEMP/security-tampered.json"
+echo "Tampered bearer token is rejected with HTTP 401"
+
 user_b="$(register_user block5_b)"
 token_b="$(jq -er '.accessToken' <<<"$user_b")"
 user_b_id="$(jq -er '.user.id' <<<"$user_b")"
@@ -105,32 +185,51 @@ role_status="$(http_request "$RUNNER_TEMP/security-role.json" \
 test "$role_status" = "403"
 echo "Non-admin user enumeration is denied with HTTP 403"
 
-evil_origin_status="$(http_request "$RUNNER_TEMP/security-cors-evil.headers" \
-  -H 'Origin: https://evil.example' \
-  -H 'Access-Control-Request-Method: GET' \
-  -X OPTIONS \
-  "$gateway_url/api/v1/users/me")"
 evil_origin_headers="$RUNNER_TEMP/security-cors-evil.headers"
-curl -sS --dump-header "$evil_origin_headers" -o /dev/null --connect-timeout 3 --max-time 20 \
+set +e
+evil_origin_status="$(curl -sS --dump-header "$evil_origin_headers" \
+  --output "$RUNNER_TEMP/security-cors-evil.body" --write-out '%{http_code}' \
+  --connect-timeout 3 --max-time 20 \
   -H 'Origin: https://evil.example' \
   -H 'Access-Control-Request-Method: GET' \
   -X OPTIONS \
-  "$gateway_url/api/v1/users/me"
+  "$gateway_url/api/v1/users/me" 2>>"$RUNNER_TEMP/security-curl-errors.log")"
+evil_origin_rc=$?
+set -e
+if [ "$evil_origin_rc" -ne 0 ] || [[ ! "$evil_origin_status" =~ ^[0-9]{3}$ ]] || [ "$evil_origin_status" = "000" ]; then
+  echo "INCONCLUSIVE: untrusted CORS preflight did not produce a valid HTTP status" >&2
+  exit 1
+fi
 if grep -qi '^access-control-allow-origin:' "$evil_origin_headers"; then
   echo "Gateway returned CORS headers for an untrusted origin" >&2
   exit 1
 fi
-test "$evil_origin_status" = "403" || test "$evil_origin_status" = "400" || test "$evil_origin_status" = "200"
+case "$evil_origin_status" in
+  200|400|403)
+    ;;
+  *)
+    echo "FAIL: untrusted CORS preflight returned HTTP $evil_origin_status" >&2
+    exit 1
+    ;;
+esac
 echo "Untrusted CORS origin is not granted credentialed access"
 
+set +e
 allowed_status="$(curl -sS --dump-header "$RUNNER_TEMP/security-cors-allowed.headers" \
-  -o /dev/null --connect-timeout 3 --max-time 20 \
+  --output "$RUNNER_TEMP/security-cors-allowed.body" --write-out '%{http_code}' \
+  --connect-timeout 3 --max-time 20 \
   -H 'Origin: http://localhost:5173' \
   -H 'Access-Control-Request-Method: GET' \
   -X OPTIONS \
-  -w '%{http_code}' \
-  "$gateway_url/api/v1/users/me")"
+  "$gateway_url/api/v1/users/me" 2>>"$RUNNER_TEMP/security-curl-errors.log")"
+allowed_origin_rc=$?
+set -e
+if [ "$allowed_origin_rc" -ne 0 ] || [[ ! "$allowed_status" =~ ^[0-9]{3}$ ]] || [ "$allowed_status" = "000" ]; then
+  echo "INCONCLUSIVE: trusted CORS preflight did not produce a valid HTTP status" >&2
+  exit 1
+fi
 grep -qi '^access-control-allow-origin: http://localhost:5173' "$RUNNER_TEMP/security-cors-allowed.headers"
+grep -qi '^access-control-allow-credentials: true' "$RUNNER_TEMP/security-cors-allowed.headers"
 test "$allowed_status" = "200"
 echo "Configured frontend CORS origin is accepted"
 
@@ -143,35 +242,39 @@ test "$malformed_payload_status" = "400"
 assert_controlled_error "$RUNNER_TEMP/security-malformed-payload.json"
 echo "Malformed training payload is rejected with controlled HTTP 400"
 
-gateway_actuator_status="$(curl -sS --connect-timeout 3 --max-time 20 \
-  -o "$RUNNER_TEMP/security-gateway-env.txt" -w '%{http_code}' \
+gateway_actuator_status="$(http_request "$RUNNER_TEMP/security-gateway-env.txt" \
   "$gateway_url/actuator/env")"
 echo "Gateway /actuator/env status: $gateway_actuator_status"
-if [ "$gateway_actuator_status" = "200" ]; then
-  echo "Gateway publicly exposes /actuator/env with HTTP 200" >&2
-  exit 1
-fi
-test "$gateway_actuator_status" = "404" ||
-  test "$gateway_actuator_status" = "401" ||
-  test "$gateway_actuator_status" = "403"
-echo "Sensitive Gateway actuator environment endpoint is not publicly exposed"
+case "$gateway_actuator_status" in
+  401|403|404)
+    echo "Sensitive Gateway actuator environment endpoint is not publicly exposed"
+    ;;
+  200)
+    echo "FAIL: Gateway publicly exposes /actuator/env with HTTP 200" >&2
+    exit 1
+    ;;
+  *)
+    echo "FAIL: Gateway /actuator/env returned unexpected HTTP $gateway_actuator_status" >&2
+    exit 1
+    ;;
+esac
+
+probe_gateway_actuator /actuator/heapdump
+probe_gateway_actuator /actuator/configprops
+probe_gateway_actuator /actuator/mappings
+probe_gateway_actuator /actuator/beans
+probe_gateway_actuator /actuator/conditions
+probe_gateway_actuator /training-service/actuator/env
+probe_gateway_actuator /trains-service/actuator/env
 
 training_container="$("${compose[@]}" ps -q training-service)"
 test -n "$training_container"
-if "${compose[@]}" exec -T training-service \
-  sh -c 'wget -q -O /tmp/security-actuator-env http://localhost:8085/actuator/env' >/dev/null 2>&1; then
-  "${compose[@]}" exec -T training-service \
-    sh -c 'grep -Eqi "activeProfiles|propertySources|jwt|password|secret" /tmp/security-actuator-env' \
-    >/dev/null 2>&1 && {
-      echo "Training-Service exposes sensitive Actuator environment data internally" >&2
-      exit 1
-    }
-fi
-if "${compose[@]}" exec -T training-service \
-  sh -c 'wget -q -O /tmp/security-actuator-healthdump http://localhost:8085/actuator/heapdump' >/dev/null 2>&1; then
-  echo "Training-Service exposes the heapdump Actuator endpoint internally" >&2
-  exit 1
-fi
+probe_container_actuator training-service 8085 /actuator/env
+probe_container_actuator training-service 8085 /actuator/heapdump
+probe_container_actuator training-service 8085 /actuator/configprops
+probe_container_actuator training-service 8085 /actuator/mappings
+probe_container_actuator training-service 8085 /actuator/beans
+probe_container_actuator training-service 8085 /actuator/conditions
 echo "Internal Actuator exposure checked through the isolated service network"
 
 for secret_name in E2E_POSTGRES_PASSWORD E2E_JWT_SECRET E2E_INTERNAL_GATEWAY_SECRET; do
