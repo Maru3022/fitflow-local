@@ -11,6 +11,7 @@ RUN mvn -B -ntp \
     cp "$(cat /out/jars)" /out/app.jar
 
 FROM eclipse-temurin:21-jre-alpine
+RUN apk upgrade --no-cache
 WORKDIR /app
 RUN addgroup -S spring && adduser -S spring -G spring
 COPY --from=build --chown=spring:spring /out/app.jar app.jar
