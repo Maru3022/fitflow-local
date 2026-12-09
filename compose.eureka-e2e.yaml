@@ -494,6 +494,8 @@ services:
     build:
       context: ./integration/recommendation-service/frontend
       dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /
     ports:
       - 127.0.0.1:18080:8080
     depends_on:
@@ -505,7 +507,6 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
-    mem_limit: 256m
 
 volumes:
   postgres-data:
