@@ -151,11 +151,16 @@ user_a="$(register_user block5_a)"
 token_a="$(jq -er '.accessToken' <<<"$user_a")"
 user_a_id="$(jq -er '.user.id' <<<"$user_a")"
 
-if [[ "$token_a" == *A ]]; then
-  tampered_token="${token_a%?}B"
+# Change the first character of the signature segment. Changing only the
+# final base64url character can alter unused padding bits without changing
+# the decoded signature bytes, leaving the JWT valid.
+signature_part="${token_a##*.}"
+if [[ "${signature_part:0:1}" == "A" ]]; then
+  tampered_signature="B${signature_part:1}"
 else
-  tampered_token="${token_a%?}A"
+  tampered_signature="A${signature_part:1}"
 fi
+tampered_token="${token_a%.*}.${tampered_signature}"
 tampered_status="$(http_request "$RUNNER_TEMP/security-tampered.json" \
   -H "Authorization: Bearer $tampered_token" \
   "$gateway_url/api/v1/users/me")"
