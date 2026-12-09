@@ -6,7 +6,7 @@ Block 5 performs hosted, isolated security checks against the pinned FitFlow run
 
 - Missing, malformed, and expired bearer tokens return HTTP 401.
 - The profile owner can access its own profile.
-- A USER cannot read another user's profile or enumerate users.
+- A USER cannot read another user's profile, access another user's training plan, or enumerate users.
 - Non-admin role boundaries are tested through the public API Gateway.
 - Direct requests to Training-Service and Trains-Service cannot forge Gateway identity headers without the internal shared secret.
 
