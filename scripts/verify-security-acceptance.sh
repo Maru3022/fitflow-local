@@ -269,8 +269,9 @@ probe_gateway_actuator /actuator/configprops
 probe_gateway_actuator /actuator/mappings
 probe_gateway_actuator /actuator/beans
 probe_gateway_actuator /actuator/conditions
-probe_gateway_actuator /training-service/actuator/env
-probe_gateway_actuator /trains-service/actuator/env
+# Eureka application IDs are uppercase; discovery-locator routes preserve that case.
+probe_gateway_actuator /TRAINING-SERVICE/actuator/env
+probe_gateway_actuator /TRAINS-SERVICE/actuator/env
 
 training_container="$("${compose[@]}" ps -q training-service)"
 test -n "$training_container"
