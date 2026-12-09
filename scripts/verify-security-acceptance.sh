@@ -94,6 +94,22 @@ probe_container_actuator() {
   esac
 }
 
+probe_container_gateway_trust() {
+  local service=$1
+  local port=$2
+  local path=$3
+  local response status
+  response="$("${compose[@]}" exec -T "$service" sh -c "wget -S -O /dev/null --header='X-User-Id: block5-forged-user' --header='X-User-Role: ADMIN' 'http://127.0.0.1:${port}${path}' 2>&1 || true")"
+  status="$(printf '%s\\n' "$response" |
+    sed -n 's/.*HTTP\\/[0-9.]*[[:space:]]\\([0-9][0-9][0-9]\\).*/\\1/p' |
+    head -n 1)"
+  if [ "$status" != "403" ]; then
+    echo "FAIL: $service accepted spoofed Gateway identity headers or returned HTTP ${status:-none}" >&2
+    exit 1
+  fi
+  echo "$service rejected spoofed Gateway identity headers with HTTP 403"
+}
+
 assert_controlled_error() {
   local file=$1
   if grep -Eqi 'stacktrace|stack trace|exception|password|authorization|jwt secret|internal.gateway.secret' "$file"; then
@@ -281,6 +297,18 @@ probe_container_actuator training-service 8085 /actuator/configprops
 probe_container_actuator training-service 8085 /actuator/mappings
 probe_container_actuator training-service 8085 /actuator/beans
 probe_container_actuator training-service 8085 /actuator/conditions
+trains_container="$("${compose[@]}" ps -q trains-service)"
+test -n "$trains_container"
+probe_container_actuator trains-service 8035 /actuator/env
+probe_container_actuator trains-service 8035 /actuator/heapdump
+probe_container_actuator trains-service 8035 /actuator/configprops
+probe_container_actuator trains-service 8035 /actuator/mappings
+probe_container_actuator trains-service 8035 /actuator/beans
+probe_container_actuator trains-service 8035 /actuator/conditions
+
+probe_container_gateway_trust training-service 8085 /api/v1/users
+probe_container_gateway_trust trains-service 8035 /api/v1/plans
+
 echo "Internal Actuator exposure checked through the isolated service network"
 
 for secret_name in E2E_POSTGRES_PASSWORD E2E_JWT_SECRET E2E_INTERNAL_GATEWAY_SECRET; do
