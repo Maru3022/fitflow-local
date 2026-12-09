@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security]
   push:
     branches: [main]
   workflow_dispatch:
