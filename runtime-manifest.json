@@ -116,7 +116,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "e1abb07f148f39ca1a8dd19cd34bd7c94d095002",
+      "sha": "c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
