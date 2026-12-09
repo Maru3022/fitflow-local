@@ -222,11 +222,11 @@
     }
   ],
   "compatibility": {
-    "status": "Dependency convergence fixes and real Eureka runtime verification in progress",
+    "status": "Dependency convergence and real Eureka-to-Gateway runtime verification passed in hosted isolated CI.",
     "notes": [
       "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Dependency-tree analysis identified conflicting legacy Eureka transitive versions; the service POMs now align those versions and pending CI rechecks convergence.",
       "Gateway, Training-Service, and Trains-Service register and fetch the Eureka registry; Gateway routes use lb:// service IDs and no direct-URL overrides. Eureka full-registry response cache refreshes every 5 seconds; Gateway disables delta-only registry fetches and the additional Spring Cloud LoadBalancer cache, avoiding stale/double-cached instance lists after restarts. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
-      "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
+      "Hosted isolated runtime CI now verifies real Eureka registration, Gateway routing to Training-Service and Trains-Service, service removal, and recovery after restart.",
       "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21.",
       "Training-Service maps Spring MVC NoResourceFoundException to a controlled HTTP 404 response instead of the generic HTTP 500 handler; this preserves the Actuator non-exposure boundary and is covered by a focused unit test."
     ]
