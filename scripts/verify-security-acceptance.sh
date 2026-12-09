@@ -200,6 +200,19 @@ bola_status="$(http_request "$RUNNER_TEMP/security-bola.json" \
 test "$bola_status" = "403"
 echo "Cross-user profile access is denied with HTTP 403"
 
+plan_create_status="$(http_request "$RUNNER_TEMP/security-plan-created.json" \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $token_a" \
+  -d '{"name":"Block 5 ownership probe","category":"Security","durationMinutes":25}' \
+  "$gateway_url/api/v1/plans")"
+test "$plan_create_status" = "201"
+plan_id="$(jq -er '.id' "$RUNNER_TEMP/security-plan-created.json")"
+plan_bola_status="$(http_request "$RUNNER_TEMP/security-plan-bola.json" \
+  -H "Authorization: Bearer $token_b" \
+  "$gateway_url/api/v1/plans/$plan_id")"
+test "$plan_bola_status" = "404"
+echo "Cross-user Trains-Service plan access is denied with HTTP 404"
+
 role_status="$(http_request "$RUNNER_TEMP/security-role.json" \
   -H "Authorization: Bearer $token_a" \
   "$gateway_url/api/v1/users")"
