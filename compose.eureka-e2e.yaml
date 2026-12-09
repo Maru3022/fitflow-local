@@ -131,6 +131,9 @@ services:
       JWT_SECRET: ${E2E_JWT_SECRET:?E2E_JWT_SECRET is required}
       INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_ENDPOINT_ENV_ENABLED: "false"
+      MANAGEMENT_ENDPOINT_HEAPDUMP_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
