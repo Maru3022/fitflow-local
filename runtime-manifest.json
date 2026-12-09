@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/block4-kafka-reliability",
-      "sha": "6a325f3472131a5cdc5b5f45517a520d59799974",
+      "branch": "security/k8s-pod-hardening",
+      "sha": "b89d8e53a52f95b77cd58bf5c9090e16471d1764",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
@@ -67,14 +67,17 @@
       "name": "GRAFANA_ADMIN_PASSWORD",
       "secret": true,
       "purpose": "Smoke-only Grafana password; generate locally"
-    }
+    },
+    "FITFLOW_NUTRITION_CONTEXT",
+    "FITFLOW_NOTIFICATION_CONTEXT",
+    "FITFLOW_SAGA_CONTEXT"
   ],
   "applications": [
     {
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
-      "branch": "feat/boot4-eureka-compatible",
-      "sha": "5c661d2a99a0f7b5fec103cb510582417689380d",
+      "branch": "security/fix-transitive-vulnerabilities",
+      "sha": "46b808a8e5516827fedde3b8116c6e597ef02e3e",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -87,8 +90,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "fix/block4-gateway-transient-retry",
-      "sha": "1baa130ab7c22a27bc78a0eb05ea679b5e19ff61",
+      "branch": "security/disable-service-account-token",
+      "sha": "f89c4ab26d57fbe19c09283823c683baa8befe28",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -101,8 +104,8 @@
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "1df10c942f5e90ccb5f14c5dce12eac9092abc22",
+      "branch": "security/full-k8s-and-gateway-hardening",
+      "sha": "8ba8c52dd7001a6e63003be2325910e2eca4c9c0",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -115,8 +118,8 @@
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c",
+      "branch": "security/k8s-readonly-runtime",
+      "sha": "8e4f6fe2f223675a7d17f9767cafbeeaa153ceb1",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -125,6 +128,45 @@
       "springCloud": "2025.1.5",
       "java": "21",
       "eurekaRole": "registering and registry-fetching client"
+    },
+    {
+      "service": "training-nutrition",
+      "repository": "https://github.com/Maru3022/Training-Nutrition",
+      "branch": "security/k8s-pod-hardening",
+      "sha": "5b4981171f5ac3109392f60cd4a9abf91bc126e6",
+      "contextVariable": "FITFLOW_NUTRITION_CONTEXT",
+      "contextDirectory": "integration/training-nutrition",
+      "dockerfile": "Dockerfile",
+      "image": "${E2E_PROJECT_NAME}-training-nutrition",
+      "javaVersion": 21,
+      "springBootVersion": "3.4.2",
+      "springCloudVersion": "2024.0.0"
+    },
+    {
+      "service": "training-notification",
+      "repository": "https://github.com/Maru3022/Training_Notification",
+      "branch": "security/disable-service-account-token",
+      "sha": "93d3d1b05299b0d1d6bbab1776e4365755d4e57e",
+      "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
+      "contextDirectory": "integration/training-notification",
+      "dockerfile": "dockerfile",
+      "image": "${E2E_PROJECT_NAME}-training-notification",
+      "javaVersion": 17,
+      "springBootVersion": "3.4.13",
+      "springCloudVersion": "2024.0.3"
+    },
+    {
+      "service": "saga-orchestrator",
+      "repository": "https://github.com/Maru3022/Saga-Orchestrator",
+      "branch": "security/k8s-runtime-hardening",
+      "sha": "1aa521d994cea15c8f824ed998fefc0af25ed18d",
+      "contextVariable": "FITFLOW_SAGA_CONTEXT",
+      "contextDirectory": "integration/saga-orchestrator",
+      "dockerfile": "Dockerfile",
+      "image": "${E2E_PROJECT_NAME}-saga-orchestrator",
+      "javaVersion": 17,
+      "springBootVersion": "3.2.5",
+      "springCloudVersion": "2023.0.2"
     }
   ],
   "fixedImages": [
