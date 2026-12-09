@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images]
   push:
     branches: [main]
   workflow_dispatch:
@@ -37,8 +37,10 @@ jobs:
           cache: maven
           cache-dependency-path: integration/API_Gateway/pom.xml
       - name: Pull Collector image
+        id: pull_collector
         run: docker compose -f compose.yaml pull otel-collector
       - name: Build temporary Jaeger image
+        id: build_jaeger
         run: docker compose -f compose.yaml build jaeger
       - name: Start Jaeger and Collector
         run: docker compose -f compose.yaml up -d jaeger otel-collector
@@ -68,10 +70,10 @@ jobs:
             sleep "$((attempt * 15))"
           done
       - name: Scan Collector image for HIGH and CRITICAL vulnerabilities
-        if: always()
+        if: always() && steps.pull_collector.outcome == 'success'
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
-        if: always()
+        if: always() && steps.build_jaeger.outcome == 'success'
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
       - name: Stop trace backend and collector
         if: always()
@@ -211,6 +213,7 @@ jobs:
           cache: maven
           cache-dependency-path: integration/**/pom.xml
       - name: Inspect dependency trees and enforce convergence
+        id: dependency_analysis
         shell: bash
         run: |
           set -euo pipefail
@@ -244,7 +247,7 @@ jobs:
             exit 1
           fi
       - name: Upload resolved dependency trees
-        if: always()
+        if: always() && steps.dependency_analysis.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: eureka-discovery-dependency-trees
@@ -399,14 +402,29 @@ jobs:
             --entrypoint /bin/sh \
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
+      - name: Package pinned Eureka and API Gateway artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in eureka-server api-gateway; do
+            docker run --rm \
+              --user "$(id -u):$(id -g)" \
+              --env HOME=/tmp \
+              --volume "$PWD/integration/$service:/workspace" \
+              --workdir /workspace \
+              maven:3.9.12-eclipse-temurin-21 \
+              mvn -B -ntp -Dmaven.repo.local=/tmp/m2 -DskipTests package
+          done
+          find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
+          test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
+        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/fitflow-sboms"
-          for service in eureka-server api-gateway training-service trains-service recommendation-service; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -421,29 +439,65 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fitflow-trivy-reports"
           scan_failed=0
-          for service in eureka-server api-gateway training-service trains-service recommendation-service; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
+            report="/output/${service}.trivy.json"
             echo "::group::Trivy vulnerability scan: ${image}"
-            if docker run --rm \
+            set +e
+            docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
+              --volume "$RUNNER_TEMP/fitflow-trivy-reports:/output" \
               aquasec/trivy:0.69.2 image \
                 --scanners vuln \
                 --severity HIGH,CRITICAL \
                 --exit-code 1 \
+                --format json \
+                --output "$report" \
                 --no-progress \
-                "$image"; then
-              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
-            else
+                "$image"
+            scan_status=$?
+            set -e
+            if [ -s "$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json" ]; then
+              report="$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json"
+              jq -r '
+                [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
+                "Trivy summary: total=\($vulnerabilities | length) critical=\([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length) high=\([$vulnerabilities[] | select(.Severity == "HIGH")] | length)",
+                ($vulnerabilities
+                  | sort_by(if .Severity == "CRITICAL" then 0 else 1 end)
+                  | .[:40][]
+                  | ["CVE", .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "no-fixed-version"), .Severity]
+                  | @tsv)
+              ' "$report" | sed 's/^/Trivy: /'
+              {
+                echo "### ${service} image scan"
+                jq -r '
+                  [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
+                  "- Total: \($vulnerabilities | length); CRITICAL: \([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length); HIGH: \([$vulnerabilities[] | select(.Severity == "HIGH")] | length)"
+                ' "$report"
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            if [ "$scan_status" -ne 0 ]; then
               echo "::error::HIGH or CRITICAL vulnerabilities detected in ${image}."
               scan_failed=1
+            else
+              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
             fi
             echo "::endgroup::"
           done
           if [[ "$scan_failed" -ne 0 ]]; then
             exit 1
           fi
+      - name: Upload first-party Trivy reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-first-party-trivy-reports
+          path: ${{ runner.temp }}/fitflow-trivy-reports/*.trivy.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Upload first-party CycloneDX SBOMs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
