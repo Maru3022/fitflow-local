@@ -146,7 +146,6 @@ echo "Malformed training payload is rejected with controlled HTTP 400"
 gateway_actuator_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/security-gateway-env.txt" -w '%{http_code}' \
   "$gateway_url/actuator/env")"
-echo "Gateway /actuator/env status: $gateway_actuator_status"
 if [ "$gateway_actuator_status" = "200" ]; then
   echo "Gateway publicly exposes /actuator/env with HTTP 200" >&2
   exit 1

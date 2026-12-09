@@ -88,7 +88,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "fix/block4-gateway-transient-retry",
-      "sha": "3bb286821e4f2fdf08546646d3828ace85324a08",
+      "sha": "aae7259acc8d4b9f34d12c4c4c63b96d2dd4bdc8",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
