@@ -150,7 +150,9 @@ if [ "$gateway_actuator_status" = "200" ]; then
   echo "Gateway publicly exposes /actuator/env with HTTP 200" >&2
   exit 1
 fi
-test "$gateway_actuator_status" = "404" || test "$gateway_actuator_status" = "401"
+test "$gateway_actuator_status" = "404" ||
+  test "$gateway_actuator_status" = "401" ||
+  test "$gateway_actuator_status" = "403"
 echo "Sensitive Gateway actuator environment endpoint is not publicly exposed"
 
 training_container="$("${compose[@]}" ps -q training-service)"
