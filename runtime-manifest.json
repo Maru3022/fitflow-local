@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "security/k8s-pod-hardening",
-      "sha": "b89d8e53a52f95b77cd58bf5c9090e16471d1764",
+      "branch": "security/upgrade-vulnerable-dependencies",
+      "sha": "34ebe98041505d9b2e996010ac80118d79039676",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
