@@ -100,8 +100,8 @@ probe_container_gateway_trust() {
   local path=$3
   local response status
   response="$("${compose[@]}" exec -T "$service" sh -c "wget -S -O /dev/null --header='X-User-Id: block5-forged-user' --header='X-User-Role: ADMIN' 'http://127.0.0.1:${port}${path}' 2>&1 || true")"
-  status="$(printf '%s\\n' "$response" |
-    sed -n 's/.*HTTP\\/[0-9.]*[[:space:]]\\([0-9][0-9][0-9]\\).*/\\1/p' |
+  status="$(printf '%s\n' "$response" |
+    sed -n 's/.*HTTP\/[0-9.]*[[:space:]]\([0-9][0-9][0-9]\).*/\1/p' |
     head -n 1)"
   if [ "$status" != "403" ]; then
     echo "FAIL: $service accepted spoofed Gateway identity headers or returned HTTP ${status:-none}" >&2
