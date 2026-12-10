@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "security/upgrade-vulnerable-dependencies",
-      "sha": "233e2d76690d2f5f4b34e65592898033525f8f0e",
+      "sha": "769ccf9e6b1ed0982d6058366a4aecfb57efb07c",
       "springBoot": "4.1.3",
       "springCloud": "2025.1.5",
       "springAi": "2.0.3",
