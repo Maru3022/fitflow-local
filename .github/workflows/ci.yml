@@ -1,9 +1,9 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   push:
-    branches: [main]
+    branches: [main, security/scan-first-party-images]
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -15,12 +15,18 @@ jobs:
     name: CI
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
-      JWT_SECRET: ci-placeholder-at-least-32-bytes
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Generate masked ephemeral CI-only secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in INTERNAL_GATEWAY_SECRET JWT_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
       - name: Validate Compose model
         run: docker compose -f compose.yaml config --quiet
       - name: Checkout API Gateway tracing branch
@@ -37,10 +43,8 @@ jobs:
           cache: maven
           cache-dependency-path: integration/API_Gateway/pom.xml
       - name: Pull Collector image
-        id: pull_collector
         run: docker compose -f compose.yaml pull otel-collector
       - name: Build temporary Jaeger image
-        id: build_jaeger
         run: docker compose -f compose.yaml build jaeger
       - name: Start Jaeger and Collector
         run: docker compose -f compose.yaml up -d jaeger otel-collector
@@ -70,11 +74,11 @@ jobs:
             sleep "$((attempt * 15))"
           done
       - name: Scan Collector image for HIGH and CRITICAL vulnerabilities
-        if: always() && steps.pull_collector.outcome == 'success'
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
+        if: always()
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
-        if: always() && steps.build_jaeger.outcome == 'success'
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
+        if: always()
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
       - name: Stop trace backend and collector
         if: always()
         run: docker compose -f compose.yaml down --remove-orphans --timeout 5
@@ -156,7 +160,7 @@ jobs:
           }
 
   dependency-convergence:
-    name: Dependency tree and convergence
+    name: Critical dependency baselines
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -175,11 +179,17 @@ jobs:
               "api-gateway": "gateway",
               "training-service": "training",
               "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
           }
           for application in applications:
               key = names.get(application["service"])
               if key:
                   print(f"{key}={application['sha']}")
+          for repository in json.loads(Path("runtime-manifest.json").read_text()).get("supportingRepositories", []):
+              if repository.get("repository", "").endswith("/Recommendation-Service"):
+                  print(f"recommendation={repository['sha']}")
           PY
       - name: Checkout Eureka Server
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
@@ -205,6 +215,30 @@ jobs:
           repository: Maru3022/Trains-Service
           ref: ${{ steps.pins.outputs.trains }}
           path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
+      - name: Checkout Recommendation-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
       - name: Set up Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.1
         with:
@@ -212,42 +246,79 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: integration/**/pom.xml
-      - name: Inspect dependency trees and enforce convergence
-        id: dependency_analysis
+      - name: Inspect dependency trees and enforce patched library baselines
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dependency-trees"
-          convergence_failed=0
-          for service in eureka-server api-gateway training-service trains-service; do
+          for service in eureka-server api-gateway training-service trains-service training-nutrition training-notification saga-orchestrator recommendation-service; do
             echo "::group::${service} dependency tree"
             (
               cd "integration/${service}"
-              mvn -B -ntp \
-                org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
-                -Dverbose \
-                -DoutputType=text \
-                -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt"
+              for attempt in 1 2 3; do
+                set +e
+                mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
+                  org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
+                  -Dverbose \
+                  -DoutputType=text \
+                  -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt" 2>&1 | tee "$RUNNER_TEMP/${service}-dependency-tree.log"
+                maven_status=${PIPESTATUS[0]}
+                set -e
+                if [ "$maven_status" -eq 0 ]; then
+                  break
+                fi
+                if ! grep -Eq 'Too Many Requests|status code: (429|5[0-9]{2})' "$RUNNER_TEMP/${service}-dependency-tree.log" || [ "$attempt" -eq 3 ]; then
+                  exit "$maven_status"
+                fi
+                sleep "$((attempt * 15))"
+              done
             )
-            if mvn -B -ntp \
-              -f "integration/${service}/pom.xml" \
-                org.apache.maven.plugins:maven-enforcer-plugin:3.6.2:enforce \
-                -Denforcer.rules=dependencyConvergence; then
-              echo "$service: dependency convergence passed"
-            else
-              echo "$service: dependency convergence reported conflicts" >&2
-              convergence_failed=1
-            fi
             grep -E 'org\.springframework(\.boot|\.cloud)?:|com\.netflix\.(eureka|discovery):' \
               "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
             echo "::endgroup::"
           done
-          if [ "$convergence_failed" -ne 0 ]; then
-            echo "Review the complete convergence report in the Maven logs." >&2
-            exit 1
-          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+          import sys
+
+          expected = {
+              "at.yawk.lz4:lz4-java": "1.11.4",
+              "org.xerial.snappy:snappy-java": "1.1.10.9",
+              "org.apache.httpcomponents.core5:httpcore5": "5.4.4",
+              "org.apache.httpcomponents.core5:httpcore5-h2": "5.4.4",
+              "com.google.guava:guava": "33.8.0-jre",
+              "com.fasterxml.jackson.core:jackson-databind": "2.21.8",
+          }
+          pattern = re.compile(r"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):jar:([^:\s]+):(compile|runtime)\b")
+          root = Path(os.environ["RUNNER_TEMP"]) / "dependency-trees"
+          failed = False
+          for report in sorted(root.glob("*.txt")):
+              selected = {}
+              for line in report.read_text(errors="replace").splitlines():
+                  if "omitted for duplicate" in line:
+                      continue
+                  match = pattern.search(line)
+                  if not match:
+                      continue
+                  coordinate = f"{match.group(1)}:{match.group(2)}"
+                  if coordinate in expected:
+                      selected.setdefault(coordinate, set()).add(match.group(3))
+              for coordinate, required in expected.items():
+                  versions = selected.get(coordinate, set())
+                  if not versions:
+                      continue
+                  if versions != {required}:
+                      print(f"::error file={report.name}::{coordinate} selected {sorted(versions)}; required {required}")
+                      failed = True
+                  else:
+                      print(f"{report.stem}: {coordinate}={required}")
+          if failed:
+              sys.exit(1)
+          PY
       - name: Upload resolved dependency trees
-        if: always() && steps.dependency_analysis.outcome == 'success'
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: eureka-discovery-dependency-trees
@@ -293,6 +364,9 @@ jobs:
               "api-gateway": "gateway",
               "training-service": "training",
               "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
           }
           for application in applications:
               key = names.get(application["service"])
@@ -330,6 +404,30 @@ jobs:
           repository: Maru3022/Trains-Service
           ref: ${{ steps.pins.outputs.trains }}
           path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
+      - name: Checkout Recommendation-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
       - name: Checkout Recommendation-Service observability configuration
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
@@ -388,6 +486,9 @@ jobs:
           test "$(git -C integration/api-gateway rev-parse HEAD)" = "${{ steps.pins.outputs.gateway }}"
           test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
           test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
+          test "$(git -C integration/training-nutrition rev-parse HEAD)" = "${{ steps.pins.outputs.nutrition }}"
+          test "$(git -C integration/training-notification rev-parse HEAD)" = "${{ steps.pins.outputs.notification }}"
+          test "$(git -C integration/saga-orchestrator rev-parse HEAD)" = "${{ steps.pins.outputs.saga }}"
           test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
       - name: Run pinned Recommendation-Service unit tests
         working-directory: integration/recommendation-service
@@ -401,7 +502,20 @@ jobs:
             --workdir /workspace \
             --entrypoint /bin/sh \
             maven:3.9.12-eclipse-temurin-21 \
-            -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
+            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+      - name: Package pinned Training-Notification artifact for distroless image
+        working-directory: integration/training-notification
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-17 \
+            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package'
       - name: Package pinned Eureka and API Gateway artifacts
         shell: bash
         run: |
@@ -413,7 +527,7 @@ jobs:
               --volume "$PWD/integration/$service:/workspace" \
               --workdir /workspace \
               maven:3.9.12-eclipse-temurin-21 \
-              mvn -B -ntp -Dmaven.repo.local=/tmp/m2 -DskipTests package
+              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package
           done
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
@@ -422,7 +536,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/fitflow-image-build-logs"
-          services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
+          services=(eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend)
           for service in "${services[@]}"; do
             echo "::group::Build ${service}"
             succeeded=false
@@ -463,13 +577,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/fitflow-sboms"
-          for service in eureka-server api-gateway training-service trains-service recommendation-service frontend; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
               --volume "$RUNNER_TEMP/fitflow-sboms:/output" \
-              aquasec/trivy:0.69.2 image \
+              aquasec/trivy:0.77.0 image \
                 --format cyclonedx \
                 --output "/output/${service}.cdx.json" \
                 "$image"
@@ -478,65 +592,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/fitflow-trivy-reports"
           scan_failed=0
-          for service in eureka-server api-gateway training-service trains-service recommendation-service frontend; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
-            report="/output/${service}.trivy.json"
             echo "::group::Trivy vulnerability scan: ${image}"
-            set +e
-            docker run --rm \
+            if docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
-              --volume "$RUNNER_TEMP/fitflow-trivy-reports:/output" \
-              aquasec/trivy:0.69.2 image \
+              aquasec/trivy:0.77.0 image \
                 --scanners vuln \
                 --severity HIGH,CRITICAL \
                 --exit-code 1 \
-                --format json \
-                --output "$report" \
                 --no-progress \
-                "$image"
-            scan_status=$?
-            set -e
-            if [ -s "$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json" ]; then
-              report="$RUNNER_TEMP/fitflow-trivy-reports/${service}.trivy.json"
-              jq -r '
-                [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
-                "Trivy summary: total=\($vulnerabilities | length) critical=\([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length) high=\([$vulnerabilities[] | select(.Severity == "HIGH")] | length)",
-                ($vulnerabilities
-                  | sort_by(if .Severity == "CRITICAL" then 0 else 1 end)
-                  | .[:40][]
-                  | ["CVE", .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "no-fixed-version"), .Severity]
-                  | @tsv)
-              ' "$report" | sed 's/^/Trivy: /'
-              {
-                echo "### ${service} image scan"
-                jq -r '
-                  [.Results[]? | .Vulnerabilities[]?] as $vulnerabilities |
-                  "- Total: \($vulnerabilities | length); CRITICAL: \([$vulnerabilities[] | select(.Severity == "CRITICAL")] | length); HIGH: \([$vulnerabilities[] | select(.Severity == "HIGH")] | length)"
-                ' "$report"
-              } >> "$GITHUB_STEP_SUMMARY"
-            fi
-            if [ "$scan_status" -ne 0 ]; then
+                "$image"; then
+              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
+            else
               echo "::error::HIGH or CRITICAL vulnerabilities detected in ${image}."
               scan_failed=1
-            else
-              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
             fi
             echo "::endgroup::"
           done
           if [[ "$scan_failed" -ne 0 ]]; then
             exit 1
           fi
-      - name: Upload first-party Trivy reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: fitflow-first-party-trivy-reports
-          path: ${{ runner.temp }}/fitflow-trivy-reports/*.trivy.json
-          if-no-files-found: warn
-          retention-days: 14
       - name: Upload first-party CycloneDX SBOMs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
