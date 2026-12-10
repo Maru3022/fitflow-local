@@ -5,6 +5,7 @@ const baseUrl = __ENV.BASE_URL || 'http://127.0.0.1:8075';
 const accessToken = __ENV.ACCESS_TOKEN || '';
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(50)', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     baseline: {
       executor: 'constant-vus',

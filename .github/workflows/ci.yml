@@ -14,15 +14,117 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Reject tracked local credentials and Terraform state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import PurePosixPath
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          forbidden = []
+          safe_templates = (".example", ".sample")
+          for raw in tracked:
+              if not raw:
+                  continue
+              path = PurePosixPath(raw)
+              name = path.name.lower()
+              parts = {part.lower() for part in path.parts}
+              if ".terraform" in parts:
+                  forbidden.append(raw)
+              elif name in {"tfplan", "terraform.tfstate", "terraform.tfstate.backup"}:
+                  forbidden.append(raw)
+              elif name.endswith((".tfstate", ".tfstate.backup", ".tfplan", ".tfvars", ".tfvars.json")):
+                  if not name.endswith(".tfvars.example"):
+                      forbidden.append(raw)
+              elif name == ".env" or (name.startswith(".env.") and not name.endswith(safe_templates)):
+                  forbidden.append(raw)
+
+          if forbidden:
+              print("Refusing to track local credentials/state artifacts:")
+              for path in forbidden:
+                  print(f" - {path}")
+              raise SystemExit(1)
+          print("No tracked local credentials, Terraform state, plan, provider cache, or private tfvars files.")
+          PY
+      - name: Generate masked ephemeral test secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - name: Validate Compose model
-        env:
-          INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
-          JWT_SECRET: ci-placeholder-at-least-32-bytes
         run: docker compose -f compose.yaml config --quiet
+      - name: Initialize isolated PostgreSQL with least-privilege roles
+        run: docker compose -f compose.yaml up -d --wait --wait-timeout 120 postgres
+      - name: Verify service database ownership and isolation
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          role_count="$(docker compose exec -T postgres psql -At -U fitflow -d postgres -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('training_app','trains_app','nutrition_app','notification_app','saga_app','recommendation_app') AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole")"
+          test "$role_count" = "6"
+          owned_db_count="$(docker compose exec -T postgres psql -At -U fitflow -d postgres -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM pg_database d JOIN pg_roles r ON r.oid=d.datdba WHERE (d.datname,r.rolname) IN (('training_db','training_app'),('trains_db','trains_app'),('nutrition_db','nutrition_app'),('notification_db','notification_app'),('saga_orchestrator','saga_app'),('recommendation_db','recommendation_app'))")"
+          test "$owned_db_count" = "6"
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINING_DB_PASSWORD" psql -h 127.0.0.1 -U training_app -d training_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINS_DB_PASSWORD" psql -h 127.0.0.1 -U trains_app -d trains_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$NUTRITION_DB_PASSWORD" psql -h 127.0.0.1 -U nutrition_app -d nutrition_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$NOTIFICATION_DB_PASSWORD" psql -h 127.0.0.1 -U notification_app -d notification_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$SAGA_DB_PASSWORD" psql -h 127.0.0.1 -U saga_app -d saga_orchestrator -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$RECOMMENDATION_DB_PASSWORD" psql -h 127.0.0.1 -U recommendation_app -d recommendation_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null'
+          if docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINING_DB_PASSWORD" psql -h 127.0.0.1 -U training_app -d recommendation_db -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null' >/dev/null 2>&1; then
+            echo "Training role unexpectedly connected to Recommendation database." >&2
+            exit 1
+          fi
+          if docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINING_DB_PASSWORD" psql -h 127.0.0.1 -U training_app -d postgres -v ON_ERROR_STOP=1 -c "SELECT 1" >/dev/null' >/dev/null 2>&1; then
+            echo "Application role unexpectedly connected to the PostgreSQL maintenance database." >&2
+            exit 1
+          fi
+      - name: Verify migration of existing PostgreSQL data without loss
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose exec -T postgres psql -U fitflow -d training_db -v ON_ERROR_STOP=1 \
+            -c "CREATE TABLE legacy_preservation_check (id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, marker text NOT NULL)" \
+            -c "INSERT INTO legacy_preservation_check(marker) VALUES ('preserve-me')"
+          docker compose exec -T postgres psql -U fitflow -d postgres -v ON_ERROR_STOP=1 \
+            -f /migrations/migrate-postgres-app-roles.sql
+          table_owner="$(docker compose exec -T postgres psql -At -U fitflow -d training_db -v ON_ERROR_STOP=1 \
+            -c "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'legacy_preservation_check' AND relkind = 'r'")"
+          sequence_owner="$(docker compose exec -T postgres psql -At -U fitflow -d training_db -v ON_ERROR_STOP=1 \
+            -c "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'legacy_preservation_check_id_seq' AND relkind = 'S'")"
+          test "$table_owner" = "training_app"
+          test "$sequence_owner" = "training_app"
+          docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINING_DB_PASSWORD" psql -h 127.0.0.1 -U training_app -d training_db -v ON_ERROR_STOP=1 -c "ALTER TABLE legacy_preservation_check ADD COLUMN migration_verified boolean NOT NULL DEFAULT true"'
+          retained_marker="$(docker compose exec -T postgres sh -ec 'PGPASSWORD="$TRAINING_DB_PASSWORD" psql -At -h 127.0.0.1 -U training_app -d training_db -v ON_ERROR_STOP=1 -c "SELECT marker FROM legacy_preservation_check WHERE id = 1"')"
+          test "$retained_marker" = "preserve-me"
+      - name: Capture PostgreSQL diagnostics on failure
+        if: failure()
+        run: docker compose -f compose.yaml logs --no-color --tail=150 postgres
+      - name: Stop isolated PostgreSQL test service
+        if: always()
+        run: docker compose -f compose.yaml stop postgres || true
+      - name: Parse shell scripts
+        run: bash -n scripts/provision-clickhouse-secret.sh
+      - name: Validate analytics pipeline Python syntax
+        run: python3 -m py_compile analytics-pipeline/pipeline.py
+      - name: Build analytics pipeline image
+        run: docker build --pull --tag fitflow-analytics-pipeline:ci --file analytics-pipeline/Dockerfile analytics-pipeline
+      - name: Verify analytics pipeline runtime imports
+        run: |
+          docker run --rm --entrypoint python fitflow-analytics-pipeline:ci -c "from kafka import KafkaConsumer; import clickhouse_connect; print('analytics dependencies loaded')"
+      - name: Scan analytics pipeline image with Trivy
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 fitflow-analytics-pipeline:ci
+      - name: Validate ClickHouse Kubernetes manifests
+        run: docker run --rm -v "$PWD:/work:ro" -w /work ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary k8s/clickhouse
       - name: Parse PowerShell scripts
         shell: pwsh
         run: |

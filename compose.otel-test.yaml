@@ -1,0 +1,63 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  training-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${TRAINING_DB_PASSWORD:?TRAINING_DB_PASSWORD is required for isolated OTel runtime}
+      SPRING_FLYWAY_ENABLED: "true"
+      # This override is only for the disposable hosted test database.
+      # Production keeps Hibernate schema validation and Flyway migrations.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
+  training-nutrition:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${NUTRITION_DB_PASSWORD:?NUTRITION_DB_PASSWORD is required for isolated OTel runtime}
+  recommendation-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${RECOMMENDATION_DB_PASSWORD:?RECOMMENDATION_DB_PASSWORD is required for isolated OTel runtime}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_OTLP_TRACING_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+  saga-orchestrator:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${SAGA_DB_PASSWORD:?SAGA_DB_PASSWORD is required for isolated OTel runtime}
+      POSTGRES_PASSWORD: ${SAGA_DB_PASSWORD:?SAGA_DB_PASSWORD is required for isolated OTel runtime}
+  trains-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${TRAINS_DB_PASSWORD:?TRAINS_DB_PASSWORD is required for isolated OTel runtime}
+      DB_PASSWORD: ${TRAINS_DB_PASSWORD:?TRAINS_DB_PASSWORD is required for isolated OTel runtime}
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.63.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    expose:
+      - "4317"
+      - "9411"
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      jaeger:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:13133:13133"
+    expose:
+      - "4317"
+      - "4318"
+
+  api-gateway:
+    environment:
+      MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: null
+      MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED: "true"
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+    depends_on:
+      otel-collector:
+        condition: service_started
