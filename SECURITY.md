@@ -19,11 +19,11 @@ Before production release:
 
 ## Historical local Terraform default
 
-The full-history FitFlow scan identifies the former PostgreSQL admin-password sample `fitflow-local` in `terraform/variables.tf`, commit `094a1b4dd2635ab56a9c0b06daf986775bd73fa0`, line 68. In that commit the database configuration was explicitly marked `local = true` with `host = "localhost"` and `region = "local"`. The current Terraform configuration in PR #4 removes the password from the default object and requires a separate, non-null `sensitive` `postgres_admin_password` input of at least 32 characters. Only this exact historical fingerprint is allowlisted; no Gitleaks rule or path is broadly suppressed. This source context indicates a local sample value, but does not prove where it may have been used. Rotate it immediately if it was ever applied to a shared, staging, or production database. A complete history rewrite requires a separately approved, coordinated operation and is outside this PR.
+The full-history FitFlow scan identifies the former PostgreSQL admin-password sample `fitflow-local` in `terraform/variables.tf`, commit `094a1b4dd2635ab56a9c0b06daf986775bd73fa0`, line 68. In that commit the database configuration was explicitly marked `local = true` with `host = "localhost"` and `region = "local"`. The current Terraform configuration in PR #4 removes the password from the default object and requires a separate, non-null `sensitive` `postgres_admin_password` input of at least 32 characters. This historical finding is deliberately not allowlisted. The current Terraform configuration no longer provides a password default, but the old value remains in published Git history and Gitleaks must keep reporting it. Removing it requires a separately approved, coordinated history rewrite across affected branches. Do not reuse the old value; rotate any database where it may still be valid.
 
 ## Historical test-only literals
 
-The full-history Gitleaks gate uses exact finding fingerprints in `.gitleaksignore` only for reviewed historical non-production literals and test placeholders. The Terraform entry is restricted to commit `094a1b4dd2635ab56a9c0b06daf986775bd73fa0`, file `terraform/variables.tf`, rule `hashicorp-tf-password`, line 68. It does not suppress the rule for any current file or other commit. Do not reuse the old local value; rotate it if it was ever used outside an isolated local environment. Removing the historical match requires a separately approved coordinated history rewrite and is not part of this PR.
+The full-history Gitleaks gate uses exact finding fingerprints in `.gitleaksignore` only for reviewed CI fixtures and historical values that have been independently confirmed not to be secrets. The Terraform sample is not allowlisted: Gitleaks is expected to report it until a separately approved, coordinated history rewrite removes the historical literal from all affected published branches. Do not reuse the old local value; rotate any database where it may still be valid.
 
 ## Runtime hardening
 
@@ -36,7 +36,7 @@ The full-history Gitleaks gate uses exact finding fingerprints in `.gitleaksigno
 ## CI security gates
 
 - Gitleaks scans full Git history.
-- `.gitleaksignore` contains exact fingerprints only for verified CI test placeholders, public pinned commit IDs, retired Helm sample placeholders, and the one documented historical local Terraform sample described above. It does not suppress Gitleaks rules or active source findings.
+- `.gitleaksignore` contains exact fingerprints only for reviewed CI test placeholders, public pinned commit IDs, retired Helm sample placeholders, and retired non-secret fixtures. It does not suppress the historical Terraform password finding, any Gitleaks rule, or active source findings.
 - Trivy 0.77.0 scans source, dependencies, secrets, and infrastructure configuration; HIGH and CRITICAL findings fail the gate.
 - CodeQL analyzes Java code.
 - The hosted FitFlow pipeline checks dependency trees for eight backend services, sequentially builds the E2E Compose set, generates CycloneDX SBOMs for its six application/frontend images, and scans those images for HIGH and CRITICAL vulnerabilities.
