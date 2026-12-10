@@ -105,7 +105,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "security/full-k8s-and-gateway-hardening",
-      "sha": "8ba8c52dd7001a6e63003be2325910e2eca4c9c0",
+      "sha": "196b786dc84af3af0e70f6a3d0ba4a6861919a54",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
