@@ -421,6 +421,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/docker-build-diagnostics"
           services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
           for service in "${services[@]}"; do
             log="$RUNNER_TEMP/docker-build-${service}.log"
@@ -437,6 +438,14 @@ jobs:
             echo "Successfully built ${service}"
             echo "::endgroup::"
           done
+      - name: Upload redacted Docker build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-docker-build-diagnostics
+          path: ${{ runner.temp }}/docker-build-diagnostics/*.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
