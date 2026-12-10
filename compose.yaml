@@ -221,7 +221,8 @@
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "JWT_ISSUER": "fitflow",
-        "JWT_ACCESS_AUDIENCE": "fitflow-api"
+        "JWT_ACCESS_AUDIENCE": "fitflow-api",
+        "JWT_REFRESH_AUDIENCE": "fitflow-auth"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
