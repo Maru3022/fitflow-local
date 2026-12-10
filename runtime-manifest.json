@@ -80,7 +80,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "security/fix-transitive-vulnerabilities",
-      "sha": "46b808a8e5516827fedde3b8116c6e597ef02e3e",
+      "sha": "41190f37d61b6b135cfff02ca0865bdfba4d4aa5",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -93,8 +93,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "security/disable-service-account-token",
-      "sha": "f89c4ab26d57fbe19c09283823c683baa8befe28",
+      "branch": "security/patch-lz4-20261209",
+      "sha": "8c0554b5cffe6ad16c29585d5c9df98bdf5303b2",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -122,7 +122,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "security/k8s-readonly-runtime",
-      "sha": "5ee6afb5de287663259d06439fb2bbf1be71d386",
+      "sha": "78b8a93757cb03bf711c9bdb4843326def0fae58",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -135,41 +135,41 @@
     {
       "service": "training-nutrition",
       "repository": "https://github.com/Maru3022/Training-Nutrition",
-      "branch": "security/k8s-pod-hardening",
-      "sha": "5b4981171f5ac3109392f60cd4a9abf91bc126e6",
+      "branch": "security/patch-spring-jackson",
+      "sha": "9947dd4634de7b62ca2f58b63505fd2c40505d6d",
       "contextVariable": "FITFLOW_NUTRITION_CONTEXT",
       "contextDirectory": "integration/training-nutrition",
       "dockerfile": "Dockerfile",
       "image": "${E2E_PROJECT_NAME}-training-nutrition",
       "javaVersion": 21,
-      "springBootVersion": "3.4.2",
-      "springCloudVersion": "2024.0.0"
+      "springBootVersion": "4.0.10",
+      "springCloudVersion": "2025.1.5"
     },
     {
       "service": "training-notification",
       "repository": "https://github.com/Maru3022/Training_Notification",
       "branch": "security/disable-service-account-token",
-      "sha": "93d3d1b05299b0d1d6bbab1776e4365755d4e57e",
+      "sha": "7a30a83de3f50ed2e44aa143a462523d9dc470be",
       "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
       "contextDirectory": "integration/training-notification",
       "dockerfile": "dockerfile",
       "image": "${E2E_PROJECT_NAME}-training-notification",
       "javaVersion": 17,
-      "springBootVersion": "3.4.13",
-      "springCloudVersion": "2024.0.3"
+      "springBootVersion": "4.0.10",
+      "springCloudVersion": "2025.1.5"
     },
     {
       "service": "saga-orchestrator",
       "repository": "https://github.com/Maru3022/Saga-Orchestrator",
-      "branch": "security/k8s-runtime-hardening",
-      "sha": "1aa521d994cea15c8f824ed998fefc0af25ed18d",
+      "branch": "security/patch-spring-jackson",
+      "sha": "2a68cc15102b4c9f20e13fd2f37cfa82a556d00c",
       "contextVariable": "FITFLOW_SAGA_CONTEXT",
       "contextDirectory": "integration/saga-orchestrator",
       "dockerfile": "Dockerfile",
       "image": "${E2E_PROJECT_NAME}-saga-orchestrator",
       "javaVersion": 17,
-      "springBootVersion": "3.2.5",
-      "springCloudVersion": "2023.0.2"
+      "springBootVersion": "4.0.10",
+      "springCloudVersion": "2025.1.5"
     }
   ],
   "fixedImages": [
