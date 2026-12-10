@@ -1,0 +1,3 @@
+# Verified false positives: API_GATEWAY_SHA is a full commit SHA in Maru3022/API_Gateway.
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-otel-load.yml:generic-api-key:25
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-api-key:37
