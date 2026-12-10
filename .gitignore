@@ -1,4 +1,8 @@
 .env
+.env.*
+!.env.example
+!.env.*.example
+!.env.*.sample
 diagnostics.txt
 failed-services.log
 *.log
@@ -22,3 +26,16 @@ postgres-data/
 redis-data/
 elastic-data/
 kafka-data/
+
+# Terraform local state, plans, variable files, and downloaded providers
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Local worktrees and generated integration fixtures
+.fitflow-work/

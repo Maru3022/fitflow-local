@@ -16,7 +16,13 @@
                                       "environment":  {
                                                           "POSTGRES_USER":  "fitflow",
                                                           "POSTGRES_DB":  "postgres",
-                                                          "POSTGRES_PASSWORD":  "fitflow-local"
+                                                          "POSTGRES_PASSWORD":  "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}",
+                                                          "TRAINING_DB_PASSWORD":  "${TRAINING_DB_PASSWORD:?TRAINING_DB_PASSWORD must be set in .env}",
+                                                          "TRAINS_DB_PASSWORD":  "${TRAINS_DB_PASSWORD:?TRAINS_DB_PASSWORD must be set in .env}",
+                                                          "NUTRITION_DB_PASSWORD":  "${NUTRITION_DB_PASSWORD:?NUTRITION_DB_PASSWORD must be set in .env}",
+                                                          "NOTIFICATION_DB_PASSWORD":  "${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in .env}",
+                                                          "SAGA_DB_PASSWORD":  "${SAGA_DB_PASSWORD:?SAGA_DB_PASSWORD must be set in .env}",
+                                                          "RECOMMENDATION_DB_PASSWORD":  "${RECOMMENDATION_DB_PASSWORD:?RECOMMENDATION_DB_PASSWORD must be set in .env}"
                                                       },
                                       "healthcheck":  {
                                                           "retries":  20,
@@ -29,7 +35,8 @@
                                                       },
                                       "volumes":  [
                                                       "postgres-data:/var/lib/postgresql/data",
-                                                      "./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro"
+                                                      "./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro",
+                                                      "./scripts/migrate-postgres-app-roles.sql:/migrations/migrate-postgres-app-roles.sql:ro"
                                                   ],
                                       "image":  "postgres:16-alpine"
                                   },
@@ -65,7 +72,7 @@
                                            "volumes":  [
                                                            "elastic-data:/usr/share/elasticsearch/data"
                                                        ],
-                                           "image":  "docker.elastic.co/elasticsearch/elasticsearch:8.12.0"
+                                           "image": "docker.elastic.co/elasticsearch/elasticsearch:9.2.5"
                                        },
                      "kafka":  {
                                    "environment":  {
@@ -154,18 +161,20 @@
                                                              "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
                                                              "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
                                                              "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
-                                                             "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
-                                                             "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                             "JWT_SECRET":  "${JWT_SECRET:?JWT_SECRET must be set}",
+                                                             "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                              "SERVER_PORT":  "8075",
                                                              "SPRING_DATA_REDIS_HOST":  "redis",
                                                              "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                              "SPRING_DATA_REDIS_PORT":  "6379",
                                                              "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE":  "http://eureka-server:8761/eureka/",
-                                                             "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true"
-                                                             ,"MANAGEMENT_ZIPKIN_TRACING_ENDPOINT":  "http://zipkin:9411/api/v2/spans"
+                                                             "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true",
+                                                             "MANAGEMENT_SERVER_PORT":  "8081",
+                                                             "MANAGEMENT_ZIPKIN_TRACING_ENDPOINT":  "http://zipkin:9411/api/v2/spans"
                                                          },
                                          "ports":  [
-                                                       "127.0.0.1:8075:8075"
+                                                       "127.0.0.1:8075:8075",
+                                                       "127.0.0.1:8081:8081"
                                                    ],
                                          "build":  {
                                                        "dockerfile":  "../fitflow-local/Dockerfile",
@@ -177,7 +186,10 @@
                                                                       },
                                                             "eureka-server":  {
                                                                                   "condition":  "service_healthy"
-                                                                              }
+                                                                              },
+                                                            "zipkin":  {
+                                                                           "condition":  "service_healthy"
+                                                                       }
                                                         },
                                          "healthcheck":  {
                                                              "retries":  20,
@@ -186,27 +198,27 @@
                                                              "start_period":  "90s",
                                                              "test":  [
                                                                           "CMD-SHELL",
-                                                                          "wget -q -O /dev/null http://localhost:8075/actuator/health/liveness"
+                                                                          "wget -q -O /dev/null http://localhost:8081/actuator/health/liveness"
                                                                       ]
                                                          }
                                      },
                      "training-service":  {
                                               "environment":  {
-                                                                  "JWT_SECRET":  "${JWT_SECRET:-fitflow-local-development-secret-at-least-32-bytes}",
+                                                                  "JWT_SECRET":  "${JWT_SECRET:?JWT_SECRET must be set}",
                                                                   "JWT_ACCESS_EXPIRATION":  "900000",
-                                                                  "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                  "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                   "JWT_REFRESH_EXPIRATION":  "604800000",
-                                                                  "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                  "SPRING_DATASOURCE_USERNAME":  "training_app",
                                                                   "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                   "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                  "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                  "SPRING_DATASOURCE_PASSWORD":  "${TRAINING_DB_PASSWORD:?TRAINING_DB_PASSWORD must be set in .env}",
                                                                   "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                   "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                   "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/training_db",
                                                                   "SPRING_DATA_REDIS_PORT":  "6379",
                                                                   "SPRING_DATA_REDIS_HOST":  "redis",
                                                                   "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
-                                                                  "SPRING_FLYWAY_ENABLED":  "false",
+                                                                  "SPRING_FLYWAY_ENABLED":  "true",
                                                                   "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE":  "2",
                                                                   "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE":  "http://eureka-server:8761/eureka/",
                                                                   "SERVER_PORT":  "8085",
@@ -245,15 +257,15 @@
                      "trains-service":  {
                                             "environment":  {
                                                                 "DB_URL":  "jdbc:postgresql://postgres:5432/trains_db",
-                                                                "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
-                                                                "DB_USERNAME":  "fitflow",
-                                                                "DB_PASSWORD":  "fitflow-local",
+                                                                "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
+                                                                "DB_USERNAME":  "trains_app",
+                                                                "DB_PASSWORD":  "${TRAINS_DB_PASSWORD:?TRAINS_DB_PASSWORD must be set in .env}",
                                                                 "REDIS_HOST":  "redis",
                                                                 "REDIS_PORT":  "6379",
-                                                                "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                "SPRING_DATASOURCE_USERNAME":  "trains_app",
                                                                 "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                 "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                "SPRING_DATASOURCE_PASSWORD":  "${TRAINS_DB_PASSWORD:?TRAINS_DB_PASSWORD must be set in .env}",
                                                                 "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                 "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                 "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/trains_db",
@@ -297,14 +309,14 @@
                                         },
                      "training-nutrition":  {
                                                 "environment":  {
-                                                                    "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                    "SPRING_DATASOURCE_USERNAME":  "nutrition_app",
                                                                     "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                     "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                    "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                    "SPRING_DATASOURCE_PASSWORD":  "${NUTRITION_DB_PASSWORD:?NUTRITION_DB_PASSWORD must be set in .env}",
                                                                     "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                     "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                     "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/nutrition_db",
-                                                                    "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                    "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                     "SPRING_DATA_REDIS_PORT":  "6379",
                                                                     "SPRING_DATA_REDIS_HOST":  "redis",
                                                                     "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
@@ -348,16 +360,18 @@
                                             },
                      "training-notification":  {
                                                    "environment":  {
-                                                                       "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                       "SPRING_DATASOURCE_USERNAME":  "notification_app",
                                                                        "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                        "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED":  "false",
                                                                        "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
                                                                        "SPRING_MAIL_USERNAME":  "fitflow@localhost",
-                                                                       "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                       "SPRING_DATASOURCE_PASSWORD":  "${NOTIFICATION_DB_PASSWORD:?NOTIFICATION_DB_PASSWORD must be set in .env}",
                                                                        "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                        "MANAGEMENT_SERVER_PORT":  "8086",
                                                                        "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                        "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/notification_db",
+                                                                       "SPRING_MAIL_PASSWORD":  "${SPRING_MAIL_PASSWORD:?SPRING_MAIL_PASSWORD must be set in .env}",
+                                                                       "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                        "SPRING_MAIL_HOST":  "mailpit",
                                                                        "SPRING_DATA_REDIS_PORT":  "6379",
                                                                        "SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE":  "false",
@@ -406,16 +420,16 @@
                      "saga-orchestrator":  {
                                                "environment":  {
                                                                    "POSTGRES_URL":  "jdbc:postgresql://postgres:5432/saga_orchestrator",
-                                                                   "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
-                                                                   "POSTGRES_USER":  "fitflow",
-                                                                   "POSTGRES_PASSWORD":  "fitflow-local",
+                                                                   "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
+                                                                   "POSTGRES_USER":  "saga_app",
+                                                                   "POSTGRES_PASSWORD":  "${SAGA_DB_PASSWORD:?SAGA_DB_PASSWORD must be set in .env}",
                                                                    "REDIS_HOST":  "redis",
                                                                    "REDIS_PORT":  "6379",
                                                                    "EUREKA_URI":  "http://eureka-server:8761/eureka/",
-                                                                   "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                   "SPRING_DATASOURCE_USERNAME":  "saga_app",
                                                                    "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                    "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                   "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                   "SPRING_DATASOURCE_PASSWORD":  "${SAGA_DB_PASSWORD:?SAGA_DB_PASSWORD must be set in .env}",
                                                                    "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                    "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
                                                                    "SPRING_DATASOURCE_URL":  "jdbc:postgresql://postgres:5432/saga_orchestrator",
@@ -460,15 +474,15 @@
                                            },
                      "recommendation-service":  {
                                                     "environment":  {
-                                                                        "SPRING_DATASOURCE_USERNAME":  "fitflow",
+                                                                        "SPRING_DATASOURCE_USERNAME":  "recommendation_app",
                                                                         "FITFLOW_EMBEDDINGS_ENABLED":  "false",
-                                                                        "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET}",
+                                                                        "INTERNAL_GATEWAY_SECRET":  "${INTERNAL_GATEWAY_SECRET:?INTERNAL_GATEWAY_SECRET must be set in .env}",
                                                                         "EUREKA_CLIENT_FETCH_REGISTRY":  "true",
                                                                         "EUREKA_CLIENT_ENABLED":  "true",
                                                                         "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                         "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                        "OPENAI_API_KEY":  "${OPENAI_API_KEY:-local-disabled}",
-                                                                        "SPRING_DATASOURCE_PASSWORD":  "fitflow-local",
+                                                                        "OPENAI_API_KEY":  "${OPENAI_API_KEY:-}",
+                                                                        "SPRING_DATASOURCE_PASSWORD":  "${RECOMMENDATION_DB_PASSWORD:?RECOMMENDATION_DB_PASSWORD must be set in .env}",
                                                                         "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                         "EUREKA_CLIENT_REGISTER_WITH_EUREKA":  "true",
                                                                         "EUREKA_SERVER_URL":  "http://eureka-server:8761/eureka/",
@@ -487,7 +501,7 @@
                                                                     "media-data:/data/uploads"
                                                                 ],
                                                     "build":  {
-                                                                  "dockerfile":  "../fitflow-local/Dockerfile",
+                                                                  "dockerfile":  "Dockerfile",
                                                                   "context":  "../Recommendation-Service"
                                                               },
                                                     "depends_on":  {

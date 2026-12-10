@@ -1,0 +1,155 @@
+name: k6 FitFlow smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'load/**'
+      - '.github/workflows/k6-smoke.yml'
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Run a bounded profile against the isolated FitFlow stack
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+          - spike
+          - soak
+        default: smoke
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: k6-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runtime-smoke:
+    name: Real Gateway and auth smoke on isolated Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      API_GATEWAY_REF: fix/user-keyed-rate-limit
+      API_GATEWAY_SHA: c93082640c0e7f234def04e556401a3e6f8bb554
+      EUREKA_SERVER_SHA: 12be359abdcc736f33f19cf5aba4f9f7d5678e43
+      TRAINING_SERVICE_SHA: 3ed56f32abbef2829fc0dea326e6186ae987ced3
+      TRAINING_NUTRITION_SHA: 3ed60543575a366e2214522e09e592ed04bd98fb
+      RECOMMENDATION_SERVICE_REF: tech/s3-storage
+      RECOMMENDATION_SERVICE_SHA: 4c3fbe6851ba6cf3dffee641aa5d63e5ea7043c4
+    steps:
+      - name: Checkout FitFlow local runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+
+      - name: Generate masked ephemeral test secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Checkout exact service sources used by Compose
+        shell: bash
+        run: |
+          for repo in API_Gateway Eureka-server Training-Servive Training-Nutrition Recommendation-Service; do
+            mkdir -p "$GITHUB_WORKSPACE/../$repo"
+            git -C "$GITHUB_WORKSPACE/../$repo" init
+            git -C "$GITHUB_WORKSPACE/../$repo" remote add origin "https://github.com/Maru3022/$repo.git"
+          done
+          git -C "$GITHUB_WORKSPACE/../API_Gateway" fetch --depth 1 origin "$API_GATEWAY_SHA"
+          git -C "$GITHUB_WORKSPACE/../API_Gateway" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Eureka-server" fetch --depth 1 origin "$EUREKA_SERVER_SHA"
+          git -C "$GITHUB_WORKSPACE/../Eureka-server" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Training-Servive" fetch --depth 1 origin "$TRAINING_SERVICE_SHA"
+          git -C "$GITHUB_WORKSPACE/../Training-Servive" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Training-Nutrition" fetch --depth 1 origin "$TRAINING_NUTRITION_SHA"
+          git -C "$GITHUB_WORKSPACE/../Training-Nutrition" checkout FETCH_HEAD
+          git -C "$GITHUB_WORKSPACE/../Recommendation-Service" fetch --depth 1 origin "$RECOMMENDATION_SERVICE_SHA"
+          git -C "$GITHUB_WORKSPACE/../Recommendation-Service" checkout FETCH_HEAD
+          test "$(git -C "$GITHUB_WORKSPACE/../API_Gateway" rev-parse HEAD)" = "$API_GATEWAY_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Eureka-server" rev-parse HEAD)" = "$EUREKA_SERVER_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Training-Servive" rev-parse HEAD)" = "$TRAINING_SERVICE_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Training-Nutrition" rev-parse HEAD)" = "$TRAINING_NUTRITION_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/../Recommendation-Service" rev-parse HEAD)" = "$RECOMMENDATION_SERVICE_SHA"
+
+      - name: Validate Compose model
+        run: docker compose -f compose.yaml config --quiet
+
+      - name: Install checksum-verified k6
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz \
+            --output /tmp/k6-v2.4.0-linux-amd64.tar.gz
+          echo '5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  /tmp/k6-v2.4.0-linux-amd64.tar.gz' \
+            | sha256sum --check
+          tar -xzf /tmp/k6-v2.4.0-linux-amd64.tar.gz -C /tmp
+          sudo install /tmp/k6-v2.4.0-linux-amd64/k6 /usr/local/bin/k6
+          k6 version
+
+      - name: Start isolated API dependencies and services
+        run: docker compose -f compose.yaml up -d --build --wait --wait-timeout 600 postgres redis kafka elasticsearch eureka-server training-service training-nutrition recommendation-service api-gateway
+
+      - name: Record exact source revisions
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          printf '{\n  "fitflowLocal": "%s",\n  "apiGateway": "%s",\n  "eurekaServer": "%s",\n  "trainingService": "%s",\n  "trainingNutrition": "%s",\n  "recommendationService": "%s"\n}\n' \
+            "$GITHUB_SHA" "$API_GATEWAY_SHA" "$EUREKA_SERVER_SHA" "$TRAINING_SERVICE_SHA" \
+            "$TRAINING_NUTRITION_SHA" "$RECOMMENDATION_SERVICE_SHA" > artifacts/source-revisions.json
+
+      - name: Verify Gateway readiness
+        run: curl --fail --retry 60 --retry-connrefused --retry-delay 2 http://127.0.0.1:8081/actuator/health/readiness
+
+      - name: Run low-volume k6 smoke and real auth workflow
+        run: |
+          k6 run -e BASE_URL=http://127.0.0.1:8075 --summary-export=artifacts/gateway-smoke.json load/fitflow-k6-smoke.js
+          k6 run -e BASE_URL=http://127.0.0.1:8075 --summary-export=artifacts/auth-flow.json load/fitflow-k6-auth.js
+          k6 run -e BASE_URL=http://127.0.0.1:8075 -e PROFILE=smoke --summary-export=artifacts/business-journey-smoke.json load/business-journey.js
+
+      - name: Run selected bounded business journey profile when explicitly requested
+        if: github.event_name == 'workflow_dispatch' && inputs.scenario != 'smoke'
+        run: k6 run -e BASE_URL=http://127.0.0.1:8075 -e PROFILE=${{ inputs.scenario }} --summary-export=artifacts/business-journey-${{ inputs.scenario }}.json load/business-journey.js
+
+      - name: Publish measured profile metrics
+        if: always() && hashFiles('artifacts/business-journey-*.json') != ''
+        shell: bash
+        run: |
+          for result in artifacts/business-journey-*.json; do
+            [ -f "$result" ] || continue
+            jq -r --arg file "$result" '
+              "### k6 \($file)",
+              "",
+              "| Metric | Value |",
+              "|---|---:|",
+              "| requests/s | \(.metrics.http_reqs.values.rate // "n/a") |",
+              "| failed request rate | \(.metrics.http_req_failed.values.rate // "n/a") |",
+              "| p50 latency (ms) | \(.metrics.http_req_duration.values["p(50)"] // "n/a") |",
+              "| p95 latency (ms) | \(.metrics.http_req_duration.values["p(95)"] // "n/a") |",
+              "| p99 latency (ms) | \(.metrics.http_req_duration.values["p(99)"] // "n/a") |",
+              ""
+            ' "$result" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload measured k6 summaries
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-results-${{ github.run_id }}
+          path: artifacts/*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Capture service logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml logs --no-color --tail=100
+
+      - name: Stop isolated Compose services
+        if: always()
+        run: docker compose -f compose.yaml down --remove-orphans --timeout 10
