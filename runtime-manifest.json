@@ -10,7 +10,10 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "security/upgrade-vulnerable-dependencies",
-      "sha": "e0ab238b9d9748c81866e99d814edda7ad19db13",
+      "sha": "16b0462cda3cddec195657c76913c5a95bbccaee",
+      "springBoot": "4.1.3",
+      "springCloud": "2025.1.5",
+      "springAi": "2.0.3",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
@@ -77,7 +80,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "security/fix-transitive-vulnerabilities",
-      "sha": "d966969551778922ae7adcabb7e0a1a70a3bec96",
+      "sha": "46b808a8e5516827fedde3b8116c6e597ef02e3e",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -91,7 +94,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "security/disable-service-account-token",
-      "sha": "8c0554b5cffe6ad16c29585d5c9df98bdf5303b2",
+      "sha": "f89c4ab26d57fbe19c09283823c683baa8befe28",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -119,7 +122,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "security/k8s-readonly-runtime",
-      "sha": "acf447b05d0833d7b8eed98bacb0e061db3ca641",
+      "sha": "5ee6afb5de287663259d06439fb2bbf1be71d386",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
