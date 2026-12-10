@@ -255,11 +255,23 @@ jobs:
             echo "::group::${service} dependency tree"
             (
               cd "integration/${service}"
-              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 \
-                org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
-                -Dverbose \
-                -DoutputType=text \
-                -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt"
+              for attempt in 1 2 3; do
+                set +e
+                mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
+                  org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
+                  -Dverbose \
+                  -DoutputType=text \
+                  -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt" 2>&1 | tee "$RUNNER_TEMP/${service}-dependency-tree.log"
+                maven_status=${PIPESTATUS[0]}
+                set -e
+                if [ "$maven_status" -eq 0 ]; then
+                  break
+                fi
+                if ! grep -Eq 'Too Many Requests|status code: (429|5[0-9]{2})' "$RUNNER_TEMP/${service}-dependency-tree.log" || [ "$attempt" -eq 3 ]; then
+                  exit "$maven_status"
+                fi
+                sleep "$((attempt * 15))"
+              done
             )
             grep -E 'org\.springframework(\.boot|\.cloud)?:|com\.netflix\.(eureka|discovery):' \
               "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
