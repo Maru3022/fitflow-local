@@ -30,3 +30,6 @@ e0ba90bafb17e14f2a5ca21543e747987e6f77be:.github/workflows/k6-smoke.yml:generic-
 # False positives: API_GATEWAY_SHA is a verified full Git commit in Maru3022/API_Gateway.
 eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-otel-load.yml:generic-api-key:25
 eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives in the current k6 workflow commits.
+040d48b0dd22680dea326ff0ee97815b9330427e:.github/workflows/k6-otel-load.yml:generic-api-key:25
+5c1c14d3c13239aa0e32a2073e7bf346f425ff11:.github/workflows/k6-smoke.yml:generic-api-key:37
