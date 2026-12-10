@@ -432,8 +432,9 @@ jobs:
                 tail -n 35 "$log"
                 succeeded=true
                 break
+              else
+                status=$?
               fi
-              status=$?
               tail -n 100 "$log" || true
               if [ "$attempt" -lt 3 ] && grep -Eqi 'Too Many Requests|status code: (429|5[0-9]{2})|TLS handshake timeout|connection reset|unexpected EOF|i/o timeout|temporary failure resolving|context deadline exceeded' "$log"; then
                 echo "::warning::Transient registry or dependency-network failure while building ${service}; retry ${attempt}/3."
