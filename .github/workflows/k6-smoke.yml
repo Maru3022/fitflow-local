@@ -33,12 +33,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      API_GATEWAY_REF: fix/user-keyed-rate-limit
-      API_GATEWAY_SHA: c93082640c0e7f234def04e556401a3e6f8bb554
+      API_GATEWAY_REF: feature/api-gateway-hardening
+      API_GATEWAY_SHA: ecbfcdaff9ebc826f892d5b943441b461df52513
       EUREKA_SERVER_SHA: 12be359abdcc736f33f19cf5aba4f9f7d5678e43
       TRAINING_SERVICE_SHA: 3ed56f32abbef2829fc0dea326e6186ae987ced3
       TRAINING_NUTRITION_SHA: 3ed60543575a366e2214522e09e592ed04bd98fb
-      RECOMMENDATION_SERVICE_REF: tech/s3-storage
+      RECOMMENDATION_SERVICE_REF: security/upgrade-vulnerable-dependencies
       RECOMMENDATION_SERVICE_SHA: 4c3fbe6851ba6cf3dffee641aa5d63e5ea7043c4
     steps:
       - name: Checkout FitFlow local runtime
