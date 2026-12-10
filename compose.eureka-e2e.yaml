@@ -375,59 +375,6 @@ services:
         condition: service_started
     mem_limit: 768m
 
-  saga-orchestrator:
-    image: ${E2E_PROJECT_NAME}-saga-orchestrator
-    read_only: true
-    tmpfs:
-      - /tmp:rw,nosuid,size=64m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 256
-    build:
-      context: ./integration/saga-orchestrator
-      dockerfile: Dockerfile
-    environment:
-      SERVER_PORT: "8090"
-      POSTGRES_URL: jdbc:postgresql://postgres:5432/saga_orchestrator
-      POSTGRES_USER: fitflow
-      POSTGRES_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/saga_orchestrator
-      SPRING_DATASOURCE_USERNAME: fitflow
-      SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_URI: http://eureka-server:8761/eureka/
-      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
-      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
-      INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
-      SAGA_TOPIC_USER_CREATED: user.created
-      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
-      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
-      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
-      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-      eureka-server:
-        condition: service_healthy
-      otel-collector:
-        condition: service_started
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8090/actuator/health/readiness"]
-      interval: 5s
-      timeout: 5s
-      retries: 40
-      start_period: 90s
-    mem_limit: 768m
-
   api-gateway:
     read_only: true
     tmpfs:
