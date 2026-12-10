@@ -322,6 +322,12 @@ jobs:
               "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
             echo "::endgroup::"
           done
+          echo "::group::Resolved security-critical dependency versions"
+          for report in "$RUNNER_TEMP"/dependency-trees/*.txt; do
+            echo "Dependency evidence: $(basename "$report")"
+            grep -E 'org\.apache\.httpcomponents\.core5:(httpcore5|httpcore5-h2)|com\.fasterxml\.jackson\.core:jackson-databind' "$report" || true
+          done
+          echo "::endgroup::"
           python3 - <<'PY'
           from pathlib import Path
           import os
