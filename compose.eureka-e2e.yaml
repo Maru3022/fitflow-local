@@ -64,11 +64,25 @@ services:
       start_period: 20s
     mem_limit: 1g
 
+  mailpit:
+    image: axllent/mailpit:v1.20
+    ports:
+      - 127.0.0.1:18025:8025
+    mem_limit: 128m
+
   eureka-server:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     image: ${E2E_PROJECT_NAME}-eureka-server
     build:
       context: ./integration/eureka-server
-      dockerfile: ../../Dockerfile
+      dockerfile: Dockerfile
     environment:
       SERVER_PORT: "8761"
       EUREKA_SERVER_EVICTION_INTERVAL_TIMER_IN_MS: "5000"
@@ -106,10 +120,18 @@ services:
     mem_limit: 256m
 
   training-service:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     image: ${E2E_PROJECT_NAME}-training-service
     build:
       context: ./integration/training-service
-      dockerfile: ../../Dockerfile
+      dockerfile: Dockerfile
     environment:
       SERVER_PORT: "8085"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
@@ -154,12 +176,21 @@ services:
     mem_limit: 768m
 
   recommendation-service:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     image: ${E2E_PROJECT_NAME}-recommendation-service
     build:
       context: ./integration/recommendation-service
       dockerfile: Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      FITFLOW_EMBEDDINGS_ENABLED: "false"
       SERVER_PORT: "8026"
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recommendation_db
       SPRING_DATASOURCE_USERNAME: fitflow
@@ -189,10 +220,18 @@ services:
     mem_limit: 1g
 
   trains-service:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     image: ${E2E_PROJECT_NAME}-trains-service
     build:
       context: ./integration/trains-service
-      dockerfile: ../../Dockerfile
+      dockerfile: Dockerfile
     environment:
       SERVER_PORT: "8035"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
@@ -232,11 +271,176 @@ services:
       start_period: 90s
     mem_limit: 768m
 
+  training-nutrition:
+    image: ${E2E_PROJECT_NAME}-training-nutrition
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    build:
+      context: ./integration/training-nutrition
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: "8083"
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/nutrition_db
+      SPRING_DATASOURCE_USERNAME: fitflow
+      SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
+      EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: "15"
+      INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8083/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+    mem_limit: 768m
+
+  training-notification:
+    image: ${E2E_PROJECT_NAME}-training-notification
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    build:
+      context: ./integration/training-notification
+      dockerfile: dockerfile
+    environment:
+      SERVER_PORT: "8086"
+      MANAGEMENT_SERVER_PORT: "8086"
+      SPRING_DOCKER_COMPOSE_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/notification_db
+      SPRING_DATASOURCE_USERNAME: fitflow
+      SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+      EUREKA_CLIENT_ENABLED: "true"
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+    ports:
+      - 127.0.0.1:18086:8086
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    mem_limit: 768m
+
+  saga-orchestrator:
+    image: ${E2E_PROJECT_NAME}-saga-orchestrator
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    build:
+      context: ./integration/saga-orchestrator
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: "8090"
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/saga_orchestrator
+      POSTGRES_USER: fitflow
+      POSTGRES_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/saga_orchestrator
+      SPRING_DATASOURCE_USERNAME: fitflow
+      SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      EUREKA_URI: http://eureka-server:8761/eureka/
+      EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
+      SAGA_TOPIC_USER_CREATED: user.created
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8090/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+    mem_limit: 768m
+
   api-gateway:
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     image: ${E2E_PROJECT_NAME}-api-gateway
     build:
       context: ./integration/api-gateway
-      dockerfile: ../../Dockerfile
+      dockerfile: Dockerfile
     environment:
       SERVER_PORT: "8075"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
