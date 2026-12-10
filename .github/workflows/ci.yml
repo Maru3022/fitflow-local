@@ -18,11 +18,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Generate masked ephemeral test secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET TOXIPROXY_AUTH_TOKEN; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - name: Validate Compose model
-        env:
-          INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
-          JWT_SECRET: ci-placeholder-at-least-32-bytes
-          TOXIPROXY_AUTH_TOKEN: ci-placeholder-at-least-32-bytes
         run: |
           docker compose -f compose.yaml config --quiet
           docker compose -f compose.yaml -f compose.toxiproxy.yml config --quiet

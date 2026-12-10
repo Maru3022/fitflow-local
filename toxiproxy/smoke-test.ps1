@@ -6,9 +6,21 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw 'Docker was not found.'
 }
 
-$env:JWT_SECRET = 'ci-placeholder-at-least-32-bytes'
-$env:INTERNAL_GATEWAY_SECRET = 'ci-placeholder-at-least-32-bytes'
-$env:TOXIPROXY_AUTH_TOKEN = [guid]::NewGuid().ToString('N')
+function New-EphemeralSecret {
+    $bytes = [byte[]]::new(32)
+    $generator = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $generator.GetBytes($bytes)
+        return [Convert]::ToBase64String($bytes)
+    }
+    finally {
+        $generator.Dispose()
+    }
+}
+
+$env:JWT_SECRET = New-EphemeralSecret
+$env:INTERNAL_GATEWAY_SECRET = New-EphemeralSecret
+$env:TOXIPROXY_AUTH_TOKEN = New-EphemeralSecret
 $script:ProjectName = 'fitflow-toxiproxy-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $script:ApiHeaders = @{ Authorization = "Bearer $env:TOXIPROXY_AUTH_TOKEN" }
 $script:ApiUserAgent = 'fitflow-toxiproxy-smoke-test'
