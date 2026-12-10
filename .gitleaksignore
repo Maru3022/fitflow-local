@@ -4,3 +4,5 @@ eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-
 # Verified false positives: API_GATEWAY_SHA points to the validated API_Gateway PR commit.
 040d48b0dd22680dea326ff0ee97815b9330427e:.github/workflows/k6-otel-load.yml:generic-api-key:25
 5c1c14d3c13239aa0e32a2073e7bf346f425ff11:.github/workflows/k6-smoke.yml:generic-api-key:37
+b6aa173aaced096bc253a437f4904d0f04c4f3b8:.github/workflows/k6-otel-load.yml:generic-api-key:25
+5a39f92d0db19e7719877c7da9ad42b4ec743020:.github/workflows/k6-smoke.yml:generic-api-key:37
