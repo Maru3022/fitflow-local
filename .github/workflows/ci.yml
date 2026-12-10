@@ -244,13 +244,13 @@ jobs:
             echo "::group::${service} dependency tree"
             (
               cd "integration/${service}"
-              mvn -B -ntp \
+              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 \
                 org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
                 -Dverbose \
                 -DoutputType=text \
                 -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt"
             )
-            if mvn -B -ntp \
+            if mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 \
               -f "integration/${service}/pom.xml" \
                 org.apache.maven.plugins:maven-enforcer-plugin:3.6.2:enforce \
                 -Denforcer.rules=dependencyConvergence; then
