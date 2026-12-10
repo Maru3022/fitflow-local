@@ -162,7 +162,7 @@
       "service": "saga-orchestrator",
       "repository": "https://github.com/Maru3022/Saga-Orchestrator",
       "branch": "security/patch-spring-jackson",
-      "sha": "bd61a6ed7f147076d1a0a78987cc7679b76edaab",
+      "sha": "cff8fa23a3b6c62f1228958cf52581e2bdec323c",
       "contextVariable": "FITFLOW_SAGA_CONTEXT",
       "contextDirectory": "integration/saga-orchestrator",
       "dockerfile": "Dockerfile",
