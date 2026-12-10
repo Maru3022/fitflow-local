@@ -494,13 +494,13 @@ jobs:
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator
+        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/fitflow-sboms"
-          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -516,7 +516,7 @@ jobs:
         run: |
           set -euo pipefail
           scan_failed=0
-          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
             echo "::group::Trivy vulnerability scan: ${image}"
             if docker run --rm \
