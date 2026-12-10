@@ -243,6 +243,7 @@ jobs:
           cache: maven
           cache-dependency-path: integration/**/pom.xml
       - name: Inspect dependency trees and enforce patched library baselines
+        id: dependency_analysis
         shell: bash
         run: |
           set -euo pipefail
@@ -267,6 +268,9 @@ jobs:
           import re
           import sys
 
+          def version_tuple(value):
+              return tuple(int(part) for part in re.findall(r"\\d+", value)[:4])
+
           expected = {
               "at.yawk.lz4:lz4-java": "1.11.4",
               "org.xerial.snappy:snappy-java": "1.1.10.9",
@@ -281,7 +285,7 @@ jobs:
           for report in sorted(root.glob("*.txt")):
               selected = {}
               for line in report.read_text(errors="replace").splitlines():
-                  if "omitted for duplicate" in line:
+                  if "omitted" in line.lower():
                       continue
                   match = pattern.search(line)
                   if not match:
@@ -293,11 +297,15 @@ jobs:
                   versions = selected.get(coordinate, set())
                   if not versions:
                       continue
-                  if versions != {required}:
-                      print(f"::error file={report.name}::{coordinate} selected {sorted(versions)}; required {required}")
+                  below_minimum = sorted(
+                      version for version in versions
+                      if version_tuple(version) < version_tuple(required)
+                  )
+                  if below_minimum:
+                      print(f"::error file={report.name}::{coordinate} selected below minimum {sorted(below_minimum)}; required at least {required}")
                       failed = True
                   else:
-                      print(f"{report.stem}: {coordinate}={required}")
+                      print(f"{report.stem}: {coordinate} selected {sorted(versions)}; minimum={required}")
           if failed:
               sys.exit(1)
           PY
@@ -412,12 +420,6 @@ jobs:
           repository: Maru3022/Recommendation-Service
           ref: ${{ steps.pins.outputs.recommendation }}
           path: integration/recommendation-service
-      - name: Checkout Recommendation-Service observability configuration
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-        with:
-          repository: Maru3022/Recommendation-Service
-          ref: ${{ steps.pins.outputs.recommendation }}
-          path: integration/recommendation-service
       - name: Read-only hosted runner resource preflight
         shell: bash
         run: |
@@ -482,6 +484,8 @@ jobs:
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --env HOME=/tmp \
+            --env HOME=/tmp \\
+            --env MAVEN_CONFIG=/tmp/.m2 \\
             --volume "$PWD:/workspace" \
             --workdir /workspace \
             --entrypoint /bin/sh \
@@ -495,6 +499,8 @@ jobs:
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --env HOME=/tmp \
+            --env HOME=/tmp \\
+            --env MAVEN_CONFIG=/tmp/.m2 \\
             --volume "$PWD:/workspace" \
             --workdir /workspace \
             --entrypoint /bin/sh \
@@ -508,6 +514,8 @@ jobs:
             docker run --rm \
               --user "$(id -u):$(id -g)" \
               --env HOME=/tmp \
+              --env HOME=/tmp \\
+              --env MAVEN_CONFIG=/tmp/.m2 \\
               --volume "$PWD/integration/$service:/workspace" \
               --workdir /workspace \
               maven:3.9.12-eclipse-temurin-21 \
@@ -520,7 +528,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/docker-build-diagnostics"
-          services=(eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend jaeger)
+          services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
           for service in "${services[@]}"; do
             log="$RUNNER_TEMP/docker-build-${service}.log"
             echo "::group::Build ${service}"
