@@ -400,7 +400,7 @@ jobs:
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.repo.local=/tmp/m2 test'
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
+        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
