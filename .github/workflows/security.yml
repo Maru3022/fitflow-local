@@ -22,6 +22,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Reject suppression of known Terraform history finding
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Fqx '094a1b4dd2635ab56a9c0b06daf986775bd73fa0:terraform/variables.tf:hashicorp-tf-password:68' .gitleaksignore 2>/dev/null; then
+            echo "Known historical Terraform finding must not be suppressed." >&2
+            exit 1
+          fi
       - name: Checkout full history
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
