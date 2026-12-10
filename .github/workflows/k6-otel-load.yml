@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      OTEL_RUNTIME_SHA: 951d17511f3da277b3441d05ebe8fcb4cdcef88e
+      OTEL_RUNTIME_SHA: b30285332264a5ce499ba51cffea9ca2f4e6b885
       API_GATEWAY_SHA: ecbfcdaff9ebc826f892d5b943441b461df52513
       API_GATEWAY_REF: feature/api-gateway-hardening
       EUREKA_SERVER_SHA: 12be359abdcc736f33f19cf5aba4f9f7d5678e43
