@@ -537,45 +537,18 @@ jobs:
           test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
       - name: Run pinned Recommendation-Service unit tests
         working-directory: integration/recommendation-service
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            --env HOME=/tmp \
-            --env MAVEN_CONFIG=/tmp/.m2 \
-            --volume "$PWD:/workspace" \
-            --workdir /workspace \
-            --entrypoint /bin/sh \
-            maven:3.9.12-eclipse-temurin-21 \
-            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+        run: ../../scripts/run-maven-with-retries.sh maven:3.9.12-eclipse-temurin-21 test
       - name: Package pinned Training-Notification artifact for distroless image
         working-directory: integration/training-notification
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker run --rm \
-            --user "$(id -u):$(id -g)" \
-            --env HOME=/tmp \
-            --env MAVEN_CONFIG=/tmp/.m2 \
-            --volume "$PWD:/workspace" \
-            --workdir /workspace \
-            --entrypoint /bin/sh \
-            maven:3.9.12-eclipse-temurin-17 \
-            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package'
+        run: ../../scripts/run-maven-with-retries.sh maven:3.9.12-eclipse-temurin-17 -DskipTests package
       - name: Package pinned Eureka and API Gateway artifacts
         shell: bash
         run: |
           set -euo pipefail
           for service in eureka-server api-gateway; do
-            docker run --rm \
-              --user "$(id -u):$(id -g)" \
-              --env HOME=/tmp \
-              --env MAVEN_CONFIG=/tmp/.m2 \
-              --volume "$PWD/integration/$service:/workspace" \
-              --workdir /workspace \
-              maven:3.9.12-eclipse-temurin-21 \
-              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package
+            echo "::group::Package ${service}"
+            (cd "integration/${service}" && ../../scripts/run-maven-with-retries.sh maven:3.9.12-eclipse-temurin-21 -DskipTests package)
+            echo "::endgroup::"
           done
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
