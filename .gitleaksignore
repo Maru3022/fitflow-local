@@ -27,3 +27,6 @@ bc150509c50adc39be60fe9d550873ac7bc6de79:.github/workflows/ci.yml:generic-api-ke
 e0ba90bafb17e14f2a5ca21543e747987e6f77be:.github/workflows/k6-smoke.yml:generic-api-key:37
 # False positive: API_GATEWAY_SHA is a verified Git commit identifier, not a credential.
 84258eb36bc70b9c75622e971572bfb7702cd3f6:.github/workflows/k6-otel-load.yml:generic-api-key:25
+# False positives: API_GATEWAY_SHA is a verified full Git commit in Maru3022/API_Gateway.
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-otel-load.yml:generic-api-key:25
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-api-key:37
