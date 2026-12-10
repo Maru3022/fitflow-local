@@ -31,6 +31,9 @@ jobs:
         run: docker compose -f compose.yaml config --quiet
       - name: Initialize isolated PostgreSQL with least-privilege roles
         run: docker compose -f compose.yaml up -d --wait --wait-timeout 120 postgres
+      - name: Capture PostgreSQL initialization logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml logs --no-color postgres
       - name: Verify service database ownership and isolation
         shell: bash
         run: |
