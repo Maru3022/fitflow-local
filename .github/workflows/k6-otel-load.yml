@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 60
     env:
       OTEL_RUNTIME_SHA: b30285332264a5ce499ba51cffea9ca2f4e6b885
-      API_GATEWAY_SHA: d1b6a28ffc87b2d8704971f2609f67cbf6552cbc
+      API_GATEWAY_SHA: 21bb123c3fad53cd049ac956586a7aaa68340d27
       API_GATEWAY_REF: feature/api-gateway-hardening
       EUREKA_SERVER_SHA: e5413179e311c5a1ed3babb4b62bcb34f0313c8a
       TRAINING_SERVICE_SHA: bb1f35774c20ce38fcd5936f0d5e7bcd70f07763
