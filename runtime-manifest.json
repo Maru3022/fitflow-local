@@ -88,7 +88,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "fix/block4-gateway-transient-retry",
-      "sha": "3bb286821e4f2fdf08546646d3828ace85324a08",
+      "sha": "1baa130ab7c22a27bc78a0eb05ea679b5e19ff61",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "56fdb43260873e3cb9ce54b899861c0f782bf74e",
+      "sha": "1df10c942f5e90ccb5f14c5dce12eac9092abc22",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -116,7 +116,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "e1abb07f148f39ca1a8dd19cd34bd7c94d095002",
+      "sha": "c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -222,12 +222,13 @@
     }
   ],
   "compatibility": {
-    "status": "Dependency convergence fixes and real Eureka runtime verification in progress",
+    "status": "Dependency convergence and real Eureka-to-Gateway runtime verification passed in hosted isolated CI.",
     "notes": [
       "The Eureka server and all three Spring clients use Spring Boot 4.0.10 / Spring Cloud 2025.1.5, a compatible release-train pair. Dependency-tree analysis identified conflicting legacy Eureka transitive versions; the service POMs now align those versions and pending CI rechecks convergence.",
       "Gateway, Training-Service, and Trains-Service register and fetch the Eureka registry; Gateway routes use lb:// service IDs and no direct-URL overrides. Eureka full-registry response cache refreshes every 5 seconds; Gateway disables delta-only registry fetches and the additional Spring Cloud LoadBalancer cache, avoiding stale/double-cached instance lists after restarts. Kubernetes clients target eureka-server.eureka.svc.cluster.local:8761.",
-      "Isolated HTTP-registry tests exercise client registration retry after temporary unavailability; Gateway LoadBalancer routing tests use live HTTP backend fixtures and a test instance supplier. Neither proves registration/routing against a real Eureka registry. The full Eureka-to-Gateway-to-backend smoke remains outstanding.",
-      "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
+      "Hosted isolated runtime CI now verifies real Eureka registration, Gateway routing to Training-Service and Trains-Service, service removal, and recovery after restart.",
+      "The three service builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21.",
+      "Training-Service maps Spring MVC NoResourceFoundException to a controlled HTTP 404 response instead of the generic HTTP 500 handler; this preserves the Actuator non-exposure boundary and is covered by a focused unit test."
     ]
   },
   "resourcePolicy": {
