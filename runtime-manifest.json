@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "security/upgrade-vulnerable-dependencies",
-      "sha": "e0ab238b9d9748c81866e99d814edda7ad19db13",
+      "sha": "16b0462cda3cddec195657c76913c5a95bbccaee",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
