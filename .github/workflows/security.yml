@@ -22,6 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Checkout full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Reject suppression of known Terraform history finding
         shell: bash
         run: |
@@ -30,11 +35,6 @@ jobs:
             echo "Known historical Terraform finding must not be suppressed." >&2
             exit 1
           fi
-      - name: Checkout full history
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-          persist-credentials: false
       - name: Scan complete Git history and print redacted finding locations
         shell: bash
         run: |
