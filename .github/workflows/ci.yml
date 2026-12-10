@@ -179,6 +179,9 @@ jobs:
               "api-gateway": "gateway",
               "training-service": "training",
               "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
           }
           for application in applications:
               key = names.get(application["service"])
@@ -209,6 +212,24 @@ jobs:
           repository: Maru3022/Trains-Service
           ref: ${{ steps.pins.outputs.trains }}
           path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
       - name: Set up Java
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.1
         with:
@@ -222,7 +243,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/dependency-trees"
           convergence_failed=0
-          for service in eureka-server api-gateway training-service trains-service; do
+          for service in eureka-server api-gateway training-service trains-service training-nutrition training-notification saga-orchestrator; do
             echo "::group::${service} dependency tree"
             (
               cd "integration/${service}"
@@ -296,6 +317,9 @@ jobs:
               "api-gateway": "gateway",
               "training-service": "training",
               "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
           }
           for application in applications:
               key = names.get(application["service"])
@@ -333,6 +357,24 @@ jobs:
           repository: Maru3022/Trains-Service
           ref: ${{ steps.pins.outputs.trains }}
           path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
       - name: Checkout Recommendation-Service observability configuration
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
@@ -391,6 +433,9 @@ jobs:
           test "$(git -C integration/api-gateway rev-parse HEAD)" = "${{ steps.pins.outputs.gateway }}"
           test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
           test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
+          test "$(git -C integration/training-nutrition rev-parse HEAD)" = "${{ steps.pins.outputs.nutrition }}"
+          test "$(git -C integration/training-notification rev-parse HEAD)" = "${{ steps.pins.outputs.notification }}"
+          test "$(git -C integration/saga-orchestrator rev-parse HEAD)" = "${{ steps.pins.outputs.saga }}"
           test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
       - name: Run pinned Recommendation-Service unit tests
         working-directory: integration/recommendation-service
@@ -405,6 +450,19 @@ jobs:
             --entrypoint /bin/sh \
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+      - name: Package pinned Training-Notification artifact for distroless image
+        working-directory: integration/training-notification
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-17 \
+            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package'
       - name: Package pinned Eureka and API Gateway artifacts
         shell: bash
         run: |
@@ -421,13 +479,13 @@ jobs:
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
       - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service
+        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/fitflow-sboms"
-          for service in eureka-server api-gateway training-service trains-service recommendation-service; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator; do
             image="${E2E_PROJECT_NAME}-${service}"
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -443,7 +501,7 @@ jobs:
         run: |
           set -euo pipefail
           scan_failed=0
-          for service in eureka-server api-gateway training-service trains-service recommendation-service; do
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator; do
             image="${E2E_PROJECT_NAME}-${service}"
             echo "::group::Trivy vulnerability scan: ${image}"
             if docker run --rm \
