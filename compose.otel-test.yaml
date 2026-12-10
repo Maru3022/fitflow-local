@@ -2,6 +2,9 @@ services:
   postgres:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  api-gateway:
+    environment:
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
   training-service:
     environment:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
