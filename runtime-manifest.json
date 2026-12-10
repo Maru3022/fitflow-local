@@ -149,7 +149,7 @@
       "service": "training-notification",
       "repository": "https://github.com/Maru3022/Training_Notification",
       "branch": "security/patch-lz4-20261209",
-      "sha": "7e4005a7474b5dfb40cdc148eb1a95bdc8727142",
+      "sha": "be11abd75e50fa50545ffc353d7c5b64b448a795",
       "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
       "contextDirectory": "integration/training-notification",
       "dockerfile": "dockerfile",
