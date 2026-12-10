@@ -21,3 +21,6 @@ dfba5be0b1b769ada31d08326c613ae57756433d:.github/workflows/k6-otel-load.yml:gene
 # Verified Gateway SHA pins in prior k6 workflow commits; these are Git revisions, not credentials.
 7e59db9d259e6f69a75bf7c37d03f3c62d47ba34:.github/workflows/k6-otel-load.yml:generic-api-key:25
 ea530bcf143437fb0f822534c54a982698742bd0:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified Gateway commit pins in k6 workflow history; these are revision identifiers, not credentials.
+baba8c19ec71c0b0cdd678601bf5b1f245ca1ce3:.github/workflows/k6-otel-load.yml:generic-api-key:25
+1cd97d75d30d74d7a60f24a3fcbeec24ff02904b:.github/workflows/k6-smoke.yml:generic-api-key:37
