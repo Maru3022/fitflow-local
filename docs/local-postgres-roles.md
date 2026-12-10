@@ -1,18 +1,27 @@
 # Локальные PostgreSQL-роли
 
-У каждого микросервиса отдельная login-role и собственная база. Административная роль `fitflow` остаётся только для локального bootstrap и миграций; её пароль не передаётся приложениям.
+Каждый микросервис получает собственную login-role и собственную базу данных. Пароли берутся из локального `.env`; ни пароли, ни сгенерированные Secret-манифесты в Git не сохраняются.
 
 ## Новый пустой volume
 
-`init.sql` автоматически создаёт шесть ролей и баз, назначает владельца каждой базе и отзывает доступ PUBLIC.
+При первом запуске PostgreSQL контейнер автоматически выполняет `init.sql`: создаёт шесть сервисных ролей и базы, назначает каждой роли владельцем только её базу и закрывает доступ PUBLIC к базам.
 
-## Существующий volume
+`fitflow` остаётся административным PostgreSQL-пользователем для локального bootstrap и миграций; приложения его не получают.
 
-PostgreSQL не запускает init-скрипты повторно для уже инициализированного data volume. Сохраните данные и выполните миграцию:
+## Уже существующий volume
 
-1. Заполните `POSTGRES_PASSWORD` и шесть `*_DB_PASSWORD` в локальном `.env` случайными значениями.
-2. Запустите `docker compose up -d postgres`.
-3. Выполните `docker compose exec -T postgres psql -U fitflow -d postgres -v ON_ERROR_STOP=1 -f /migrations/migrate-postgres-app-roles.sql`.
-4. Запустите остальные сервисы командой `docker compose up -d`.
+PostgreSQL не повторяет `init.sql` для уже инициализированного data volume. Чтобы сохранить данные:
 
-Миграция создаёт недостающие роли, обновляет пароли и владельцев баз без удаления таблиц и volumes. Не выполняйте её на production без отдельной утверждённой процедуры.
+1. Добавьте в `.env` случайные значения для `POSTGRES_PASSWORD`, `TRAINING_DB_PASSWORD`, `TRAINS_DB_PASSWORD`, `NUTRITION_DB_PASSWORD`, `NOTIFICATION_DB_PASSWORD`, `SAGA_DB_PASSWORD` и `RECOMMENDATION_DB_PASSWORD`.
+2. Запустите только базу, не поднимая микросервисы: `docker compose up -d postgres`.
+3. Выполните migration SQL от существующего локального admin пользователя:
+
+```bash
+docker compose exec -T postgres psql -U fitflow -d postgres -v ON_ERROR_STOP=1 -f /migrations/migrate-postgres-app-roles.sql
+```
+
+4. Запустите остальные сервисы: `docker compose up -d`.
+
+Миграция идемпотентно создаёт недостающие роли, меняет пароли на значения из `.env`, передаёт владельца соответствующей базы сервисной роли и отзывает доступ PUBLIC. Она не удаляет базы, таблицы или volumes.
+
+Не запускайте миграцию против production базы. Для staging/production используйте штатный secret manager и утверждённую процедуру ротации.
