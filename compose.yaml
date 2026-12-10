@@ -476,7 +476,7 @@
                                                                         "EUREKA_CLIENT_ENABLED":  "true",
                                                                         "SPRING_ELASTICSEARCH_URIS":  "http://elasticsearch:9200",
                                                                         "EUREKA_INSTANCE_PREFER_IP_ADDRESS":  "true",
-                                                                        "OPENAI_API_KEY":  "${OPENAI_API_KEY:-local-disabled}",
+                                                                        "OPENAI_API_KEY":  "${OPENAI_API_KEY:-}",
                                                                         "SPRING_DATASOURCE_PASSWORD":  "${RECOMMENDATION_DB_PASSWORD:?RECOMMENDATION_DB_PASSWORD must be set in .env}",
                                                                         "SPRING_KAFKA_BOOTSTRAP_SERVERS":  "kafka:9092",
                                                                         "EUREKA_CLIENT_REGISTER_WITH_EUREKA":  "true",
