@@ -1,0 +1,81 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main, feat/block5-product-e2e-security]
+  push:
+    branches: [main, security/scan-first-party-images]
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Gitleaks full-history secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan complete Git history and print redacted finding locations
+        shell: bash
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "${{ github.workspace }}:/repo" -v "$RUNNER_TEMP:/output" \
+            zricethezav/gitleaks:v8.30.0 detect --source=/repo --log-opts=HEAD \
+              --redact=100 --report-format=json --report-path=/output/gitleaks-report.json \
+              --exit-code=1
+          scan_status=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/gitleaks-report.json" ]; then
+            jq -r '.[] | [.RuleID, .File, .StartLine, .Commit, .Fingerprint] | @tsv' \
+              "$RUNNER_TEMP/gitleaks-report.json" | sed 's/^/Gitleaks finding: /'
+          fi
+          exit "$scan_status"
+
+  infrastructure-scan:
+    name: Trivy infrastructure and dependency scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Scan repository configuration and dependencies
+        shell: bash
+        run: |
+          set +e
+          docker run --rm -v "${{ github.workspace }}:/repo" -v "$RUNNER_TEMP:/output" \
+            aquasec/trivy:0.69.2 fs --scanners vuln,secret,misconfig \
+              --severity CRITICAL,HIGH --exit-code 1 --format json \
+              --output /output/trivy-results.json /repo
+          scan_status=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/trivy-results.json" ]; then
+            jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? |
+              ["VULN", .VulnerabilityID, .PkgName, .InstalledVersion,
+               (.FixedVersion // "no-fixed-version"), .Severity, $target] | @tsv' \
+              "$RUNNER_TEMP/trivy-results.json" | sed 's/^/Trivy finding: /'
+            jq -r '.Results[]? | .Target as $target | .Misconfigurations[]? |
+              ["MISCONFIG", .ID, .Title, .Severity, $target,
+               (.CauseMetadata.StartLine // 0)] | @tsv' \
+              "$RUNNER_TEMP/trivy-results.json" | sed 's/^/Trivy finding: /'
+            jq -r '.Results[]? | .Target as $target | .Secrets[]? |
+              ["SECRET", .RuleID, .Title, .Severity, $target,
+               (.StartLine // 0)] | @tsv' \
+              "$RUNNER_TEMP/trivy-results.json" | sed 's/^/Trivy finding: /'
+          fi
+          rm -f "$RUNNER_TEMP/trivy-results.json"
+          exit "$scan_status"
