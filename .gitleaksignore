@@ -18,3 +18,6 @@ dfba5be0b1b769ada31d08326c613ae57756433d:.github/workflows/k6-otel-load.yml:gene
 # Verified API_GATEWAY_SHA false positives: current validated full Git commit identifier, not a credential.
 04053dcb7fafe94ad6685779126e0fa76f4cc4ba:.github/workflows/k6-otel-load.yml:generic-api-key:25
 527497a3f2cd4b5652ec881f70ffebee1f92cdbd:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified Gateway SHA pins in prior k6 workflow commits; these are Git revisions, not credentials.
+7e59db9d259e6f69a75bf7c37d03f3c62d47ba34:.github/workflows/k6-otel-load.yml:generic-api-key:25
+ea530bcf143437fb0f822534c54a982698742bd0:.github/workflows/k6-smoke.yml:generic-api-key:37
