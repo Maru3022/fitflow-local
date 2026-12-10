@@ -34,7 +34,7 @@ jobs:
     timeout-minutes: 60
     env:
       API_GATEWAY_REF: feature/api-gateway-hardening
-      API_GATEWAY_SHA: ecbfcdaff9ebc826f892d5b943441b461df52513
+      API_GATEWAY_SHA: ae71da17223274c6fafb2704202bd522fca9798f
       EUREKA_SERVER_SHA: e5413179e311c5a1ed3babb4b62bcb34f0313c8a
       TRAINING_SERVICE_SHA: a81dd78fe2963a6361dae6adcac1a934ae431f01
       TRAINING_NUTRITION_SHA: 3ed60543575a366e2214522e09e592ed04bd98fb
