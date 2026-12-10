@@ -1,7 +1,7 @@
 name: CI
 on:
   pull_request:
-    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images]
+    branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   push:
     branches: [main, fix/e2e-build-one-by-one-diagnostics]
   workflow_dispatch:
