@@ -138,7 +138,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/training_db
       SPRING_DATASOURCE_USERNAME: fitflow
       SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
-      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_FLYWAY_ENABLED: "true"
       # E2E uses a unique disposable database; production stays on schema validation.
       SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
       SPRING_DATA_REDIS_HOST: redis
