@@ -288,6 +288,7 @@ services:
       dockerfile: Dockerfile
     environment:
       SERVER_PORT: "8075"
+      MANAGEMENT_SERVER_PORT: "8081"
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
@@ -316,7 +317,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8075/actuator/health/liveness"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health/liveness"]
       interval: 5s
       timeout: 5s
       retries: 40
