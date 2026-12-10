@@ -75,10 +75,10 @@ jobs:
           done
       - name: Scan Collector image for HIGH and CRITICAL vulnerabilities
         if: always()
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
         if: always()
-        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
+        run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
       - name: Stop trace backend and collector
         if: always()
         run: docker compose -f compose.yaml down --remove-orphans --timeout 5
@@ -433,7 +433,7 @@ jobs:
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
               --volume "$RUNNER_TEMP/fitflow-sboms:/output" \
-              aquasec/trivy:0.69.2 image \
+              aquasec/trivy:0.77.0 image \
                 --format cyclonedx \
                 --output "/output/${service}.cdx.json" \
                 "$image"
@@ -449,7 +449,7 @@ jobs:
             if docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
-              aquasec/trivy:0.69.2 image \
+              aquasec/trivy:0.77.0 image \
                 --scanners vuln \
                 --severity HIGH,CRITICAL \
                 --exit-code 1 \
