@@ -139,6 +139,8 @@ services:
       SPRING_DATASOURCE_USERNAME: fitflow
       SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
       SPRING_FLYWAY_ENABLED: "false"
+      # E2E uses a unique disposable database; production stays on schema validation.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092

@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   push:
-    branches: [main, fix/e2e-build-one-by-one-diagnostics]
+    branches: [main, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -15,12 +15,18 @@ jobs:
     name: CI
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
-      JWT_SECRET: ci-placeholder-at-least-32-bytes
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Generate masked ephemeral CI-only secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in INTERNAL_GATEWAY_SECRET JWT_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
       - name: Validate Compose model
         run: docker compose -f compose.yaml config --quiet
       - name: Checkout API Gateway tracing branch
@@ -252,11 +258,23 @@ jobs:
             echo "::group::${service} dependency tree"
             (
               cd "integration/${service}"
-              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 \
-                org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
-                -Dverbose \
-                -DoutputType=text \
-                -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt"
+              for attempt in 1 2 3; do
+                set +e
+                mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
+                  org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
+                  -Dverbose \
+                  -DoutputType=text \
+                  -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt" 2>&1 | tee "$RUNNER_TEMP/${service}-dependency-tree.log"
+                maven_status=${PIPESTATUS[0]}
+                set -e
+                if [ "$maven_status" -eq 0 ]; then
+                  break
+                fi
+                if ! grep -Eq 'Too Many Requests|status code: (429|5[0-9]{2})' "$RUNNER_TEMP/${service}-dependency-tree.log" || [ "$attempt" -eq 3 ]; then
+                  exit "$maven_status"
+                fi
+                sleep "$((attempt * 15))"
+              done
             )
             grep -E 'org\.springframework(\.boot|\.cloud)?:|com\.netflix\.(eureka|discovery):' \
               "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
@@ -268,15 +286,12 @@ jobs:
           import re
           import sys
 
-          def version_tuple(value):
-              return tuple(int(part) for part in re.findall(r"\d+", value)[:4])
-
           expected = {
               "at.yawk.lz4:lz4-java": "1.11.4",
               "org.xerial.snappy:snappy-java": "1.1.10.9",
-              "org.apache.httpcomponents.core5:httpcore5": "5.4.3",
-              "org.apache.httpcomponents.core5:httpcore5-h2": "5.4.3",
-              "com.google.guava:guava": "33.7.2-jre",
+              "org.apache.httpcomponents.core5:httpcore5": "5.4.4",
+              "org.apache.httpcomponents.core5:httpcore5-h2": "5.4.4",
+              "com.google.guava:guava": "33.8.0-jre",
               "com.fasterxml.jackson.core:jackson-databind": "2.21.8",
           }
           pattern = re.compile(r"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):jar:([^:\s]+):(compile|runtime)\b")
@@ -297,15 +312,11 @@ jobs:
                   versions = selected.get(coordinate, set())
                   if not versions:
                       continue
-                  below_minimum = sorted(
-                      version for version in versions
-                      if version_tuple(version) < version_tuple(required)
-                  )
-                  if below_minimum:
-                      print(f"::error file={report.name}::{coordinate} selected below minimum {sorted(below_minimum)}; required at least {required}")
+                  if versions != {required}:
+                      print(f"::error file={report.name}::{coordinate} selected {sorted(versions)}; required {required}")
                       failed = True
                   else:
-                      print(f"{report.stem}: {coordinate} selected {sorted(versions)}; minimum={required}")
+                      print(f"{report.stem}: {coordinate}={required}")
           if failed:
               sys.exit(1)
           PY
@@ -414,7 +425,7 @@ jobs:
           repository: Maru3022/Saga-Orchestrator
           ref: ${{ steps.pins.outputs.saga }}
           path: integration/saga-orchestrator
-      - name: Checkout Recommendation-Service
+      - name: Checkout Recommendation-Service observability configuration
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Recommendation-Service
@@ -520,25 +531,36 @@ jobs:
           done
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
-      - name: Build pinned service images sequentially
+      - name: Build pinned service images sequentially with bounded transient retries
         shell: bash
         run: |
           set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/docker-build-diagnostics"
+          mkdir -p "$RUNNER_TEMP/fitflow-image-build-logs" "$RUNNER_TEMP/docker-build-diagnostics"
           services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
           for service in "${services[@]}"; do
-            log="$RUNNER_TEMP/docker-build-${service}.log"
             echo "::group::Build ${service}"
-            set +e
-            docker compose --progress plain -f compose.eureka-e2e.yaml build "${service}" >"$log" 2>&1
-            status=$?
-            set -e
-            if [ "$status" -ne 0 ]; then
-              echo "::error::Docker build failed for ${service}; showing redacted tail."
-              tail -n 250 "$log" | sed -E 's/((password|token|secret|authorization)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig' | tee "$RUNNER_TEMP/docker-build-diagnostics/${service}.txt"
+            succeeded=false
+            for attempt in 1 2 3; do
+              log="$RUNNER_TEMP/fitflow-image-build-logs/${service}-attempt-${attempt}.log"
+              if docker compose --progress plain --parallel 1 -f compose.eureka-e2e.yaml build "$service" >"$log" 2>&1; then
+                succeeded=true
+                break
+              else
+                status=$?
+              fi
+              if [ "$attempt" -lt 3 ] && grep -Eqi 'Too Many Requests|status code: (429|5[0-9]{2})|TLS handshake timeout|connection reset|unexpected EOF|i/o timeout|temporary failure resolving|context deadline exceeded' "$log"; then
+                echo "::warning::Transient registry or dependency-network failure while building ${service}; retry ${attempt}/3."
+                sleep "$((attempt * 20))"
+                continue
+              fi
+              echo "::error::Docker build failed for ${service} (exit ${status}); showing redacted tail."
+              tail -n 250 "$log" | sed -E 's/((password|token|secret|authorization|api[_-]?key|credential|private[_-]?key)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig' | tee "$RUNNER_TEMP/docker-build-diagnostics/${service}.txt"
               exit "$status"
+            done
+            if [ "$succeeded" != true ]; then
+              echo "::error::Image build retries exhausted for ${service}."
+              exit 1
             fi
-            echo "Successfully built ${service}"
             echo "::endgroup::"
           done
       - name: Upload redacted Docker build diagnostics
@@ -649,7 +671,43 @@ jobs:
             if [ "$result" -ne 0 ]; then
               echo "Isolated runtime failed; sanitized application logs follow:"
               "${compose[@]}" ps --all || true
-              "${compose[@]}" logs --no-color --tail 50 || true
+              logs_file="$RUNNER_TEMP/e2e-failure-logs.txt"
+              "${compose[@]}" logs --no-color --tail 50 >"$logs_file" 2>&1 || true
+              python3 - "$logs_file" <<'PY'
+              import os
+              import re
+              import sys
+              from pathlib import Path
+
+              logs = Path(sys.argv[1]).read_text(errors="replace")
+              for name in (
+                  "E2E_POSTGRES_PASSWORD",
+                  "E2E_JWT_SECRET",
+                  "E2E_INTERNAL_GATEWAY_SECRET",
+                  "E2E_OPENAI_API_KEY",
+                  "GRAFANA_ADMIN_PASSWORD",
+                  "E2E_JWT_TOKEN",
+              ):
+                  value = os.environ.get(name)
+                  if value:
+                      logs = logs.replace(value, "[REDACTED]")
+              logs = re.sub(
+                  r"(?i)(authorization\s*[:=]\s*)(?:(?:bearer|basic)\s+)?[^\s,;\"']+",
+                  r"\1[REDACTED]",
+                  logs,
+              )
+              logs = re.sub(
+                  r"(?i)((?:password|token|secret|api[_-]?key|credential|private[_-]?key)\s*[:=]\s*)[^\s,;\"']+",
+                  r"\1[REDACTED]",
+                  logs,
+              )
+              logs = re.sub(
+                  r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
+                  "[JWT-REDACTED]",
+                  logs,
+              )
+              print(logs, end="")
+              PY
             fi
             "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
