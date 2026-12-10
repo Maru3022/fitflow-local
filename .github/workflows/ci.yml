@@ -18,6 +18,40 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Reject tracked local credentials and Terraform state
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import PurePosixPath
+
+          tracked = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          forbidden = []
+          safe_templates = (".example", ".sample")
+          for raw in tracked:
+              if not raw:
+                  continue
+              path = PurePosixPath(raw)
+              name = path.name.lower()
+              parts = {part.lower() for part in path.parts}
+              if ".terraform" in parts:
+                  forbidden.append(raw)
+              elif name in {"tfplan", "terraform.tfstate", "terraform.tfstate.backup"}:
+                  forbidden.append(raw)
+              elif name.endswith((".tfstate", ".tfstate.backup", ".tfplan", ".tfvars", ".tfvars.json")):
+                  if not name.endswith(".tfvars.example"):
+                      forbidden.append(raw)
+              elif name == ".env" or (name.startswith(".env.") and not name.endswith(safe_templates)):
+                  forbidden.append(raw)
+
+          if forbidden:
+              print("Refusing to track local credentials/state artifacts:")
+              for path in forbidden:
+                  print(f" - {path}")
+              raise SystemExit(1)
+          print("No tracked local credentials, Terraform state, plan, provider cache, or private tfvars files.")
+          PY
       - name: Reject suppression of known Terraform history finding
         shell: bash
         run: |
