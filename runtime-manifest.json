@@ -93,7 +93,7 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "security/patch-lz4-20261209",
+      "branch": "security/disable-service-account-token",
       "sha": "8c0554b5cffe6ad16c29585d5c9df98bdf5303b2",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
@@ -148,7 +148,7 @@
     {
       "service": "training-notification",
       "repository": "https://github.com/Maru3022/Training_Notification",
-      "branch": "security/disable-service-account-token",
+      "branch": "security/patch-lz4-20261209",
       "sha": "7a30a83de3f50ed2e44aa143a462523d9dc470be",
       "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
       "contextDirectory": "integration/training-notification",
