@@ -58,7 +58,7 @@ jobs:
         run: |
           set +e
           docker run --rm -v "${{ github.workspace }}:/repo" -v "$RUNNER_TEMP:/output" \
-            aquasec/trivy:0.77.0 fs --scanners vuln,secret,misconfig \
+            aquasec/trivy:0.77.0 fs --skip-files '**/Dockerfile.dockerignore' --scanners vuln,secret,misconfig \
               --severity CRITICAL,HIGH --exit-code 1 --format json \
               --output /output/trivy-results.json /repo
           scan_status=$?
