@@ -1,9 +1,9 @@
-\\getenv training_password TRAINING_DB_PASSWORD
-\\getenv trains_password TRAINS_DB_PASSWORD
-\\getenv nutrition_password NUTRITION_DB_PASSWORD
-\\getenv notification_password NOTIFICATION_DB_PASSWORD
-\\getenv saga_password SAGA_DB_PASSWORD
-\\getenv recommendation_password RECOMMENDATION_DB_PASSWORD
+\getenv training_password TRAINING_DB_PASSWORD
+\getenv trains_password TRAINS_DB_PASSWORD
+\getenv nutrition_password NUTRITION_DB_PASSWORD
+\getenv notification_password NOTIFICATION_DB_PASSWORD
+\getenv saga_password SAGA_DB_PASSWORD
+\getenv recommendation_password RECOMMENDATION_DB_PASSWORD
 
 CREATE ROLE training_app LOGIN PASSWORD :'training_password';
 CREATE DATABASE training_db OWNER training_app;
