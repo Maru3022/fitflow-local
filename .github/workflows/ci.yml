@@ -432,7 +432,7 @@ jobs:
             set -e
             if [ "$status" -ne 0 ]; then
               echo "::error::Docker build failed for ${service}; showing redacted tail."
-              tail -n 250 "$log" | sed -E 's/((password|token|secret|authorization)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig'
+              tail -n 250 "$log" | sed -E 's/((password|token|secret|authorization)[=:][[:space:]]*)[^[:space:]]+/\1[REDACTED]/Ig' | tee "$RUNNER_TEMP/docker-build-diagnostics/${service}.txt"
               exit "$status"
             fi
             echo "Successfully built ${service}"
