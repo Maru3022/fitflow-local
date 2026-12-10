@@ -15,3 +15,6 @@ a21f83974fcd89b1d8145d8714f7f27cb68ee654:.github/workflows/k6-otel-load.yml:gene
 # Verified API_GATEWAY_SHA values are full commit identifiers in Maru3022/API_Gateway, not credentials.
 dfba5be0b1b769ada31d08326c613ae57756433d:.github/workflows/k6-otel-load.yml:generic-api-key:25
 80b3ff955bcbbb61e1c58e75216d7fca8b75559d:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives: current validated full Git commit identifier, not a credential.
+04053dcb7fafe94ad6685779126e0fa76f4cc4ba:.github/workflows/k6-otel-load.yml:generic-api-key:25
+527497a3f2cd4b5652ec881f70ffebee1f92cdbd:.github/workflows/k6-smoke.yml:generic-api-key:37
