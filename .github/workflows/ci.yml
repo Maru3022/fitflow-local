@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, tech/opentelemetry, feat/block3-integrated-runtime, feat/block4-reliability, feat/block5-product-e2e-security, security/scan-first-party-images]
   push:
-    branches: [main]
+    branches: [main, security/scan-first-party-images]
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
