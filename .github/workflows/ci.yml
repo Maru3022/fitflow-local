@@ -18,6 +18,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Reject suppression of known Terraform history finding
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Fqx '094a1b4dd2635ab56a9c0b06daf986775bd73fa0:terraform/variables.tf:hashicorp-tf-password:68' .gitleaksignore 2>/dev/null; then
+            echo "Known historical Terraform finding must not be suppressed." >&2
+            exit 1
+          fi
       - name: Generate masked ephemeral CI-only secrets
         shell: bash
         run: |
