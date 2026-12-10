@@ -484,8 +484,7 @@ jobs:
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --env HOME=/tmp \
-            --env HOME=/tmp \\
-            --env MAVEN_CONFIG=/tmp/.m2 \\
+            --env MAVEN_CONFIG=/tmp/.m2 \
             --volume "$PWD:/workspace" \
             --workdir /workspace \
             --entrypoint /bin/sh \
@@ -499,8 +498,7 @@ jobs:
           docker run --rm \
             --user "$(id -u):$(id -g)" \
             --env HOME=/tmp \
-            --env HOME=/tmp \\
-            --env MAVEN_CONFIG=/tmp/.m2 \\
+            --env MAVEN_CONFIG=/tmp/.m2 \
             --volume "$PWD:/workspace" \
             --workdir /workspace \
             --entrypoint /bin/sh \
@@ -514,8 +512,7 @@ jobs:
             docker run --rm \
               --user "$(id -u):$(id -g)" \
               --env HOME=/tmp \
-              --env HOME=/tmp \\
-              --env MAVEN_CONFIG=/tmp/.m2 \\
+              --env MAVEN_CONFIG=/tmp/.m2 \
               --volume "$PWD/integration/$service:/workspace" \
               --workdir /workspace \
               maven:3.9.12-eclipse-temurin-21 \
