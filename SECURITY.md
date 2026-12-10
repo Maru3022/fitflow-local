@@ -31,7 +31,7 @@ Before production release:
 - Gitleaks scans full Git history.
 - Trivy 0.77.0 scans source, dependencies, secrets, and infrastructure configuration; HIGH and CRITICAL findings fail the gate.
 - CodeQL analyzes Java code.
-- The hosted FitFlow pipeline builds all eight first-party runtime images sequentially, generates CycloneDX SBOMs, and scans images for HIGH and CRITICAL vulnerabilities.
+- The hosted FitFlow pipeline builds all eight backend images plus the Recommendation frontend sequentially, generates CycloneDX SBOMs, and scans images for HIGH and CRITICAL vulnerabilities.
 - A green source scan does not replace credential revocation, runtime verification, or deployment-side secret provisioning.
 
 ## Release gate
