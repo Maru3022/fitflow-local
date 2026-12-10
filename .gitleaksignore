@@ -6,3 +6,6 @@ eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-
 5c1c14d3c13239aa0e32a2073e7bf346f425ff11:.github/workflows/k6-smoke.yml:generic-api-key:37
 b6aa173aaced096bc253a437f4904d0f04c4f3b8:.github/workflows/k6-otel-load.yml:generic-api-key:25
 5a39f92d0db19e7719877c7da9ad42b4ec743020:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives: full commit SHA in Maru3022/API_Gateway, not a credential.
+81f2acfee90784f2f28703edc7f4d04ddfeb817f:.github/workflows/k6-smoke.yml:generic-api-key:37
+4768e0a4fd22dbd9b783c9eeceebb6d0e85b344a:.github/workflows/k6-otel-load.yml:generic-api-key:25
