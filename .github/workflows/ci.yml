@@ -417,8 +417,46 @@ jobs:
           done
           find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
           test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
-      - name: Build pinned service images sequentially
-        run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger
+      - name: Build pinned service images sequentially with bounded transient retries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/fitflow-image-build-logs"
+          services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
+          for service in "${services[@]}"; do
+            echo "::group::Build ${service}"
+            succeeded=false
+            for attempt in 1 2 3; do
+              log="$RUNNER_TEMP/fitflow-image-build-logs/${service}-attempt-${attempt}.log"
+              if docker compose --progress plain --parallel 1 -f compose.eureka-e2e.yaml build "$service" >"$log" 2>&1; then
+                tail -n 35 "$log"
+                succeeded=true
+                break
+              fi
+              status=$?
+              tail -n 100 "$log" || true
+              if [ "$attempt" -lt 3 ] && grep -Eqi 'Too Many Requests|status code: (429|5[0-9]{2})|TLS handshake timeout|connection reset|unexpected EOF|i/o timeout|temporary failure resolving|context deadline exceeded' "$log"; then
+                echo "::warning::Transient registry or dependency-network failure while building ${service}; retry ${attempt}/3."
+                sleep "$((attempt * 20))"
+                continue
+              fi
+              echo "::error::Image build failed for ${service} (exit ${status}); see the bounded log above."
+              exit "$status"
+            done
+            if [ "$succeeded" != true ]; then
+              echo "::error::Image build retries exhausted for ${service}."
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+      - name: Upload bounded image build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-e2e-image-build-logs
+          path: ${{ runner.temp }}/fitflow-image-build-logs/*.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Generate CycloneDX SBOMs for first-party runtime images
         shell: bash
         run: |
