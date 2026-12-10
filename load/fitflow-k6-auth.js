@@ -43,6 +43,14 @@ export default function () {
   });
   if (!registered) {
     authFailures.add(1);
+    const correlationId = register.headers['X-Correlation-Id'] || register.headers['X-Request-ID'] || 'unavailable';
+    const contentType = register.headers['Content-Type'] || 'unavailable';
+    console.error(JSON.stringify({
+      event: 'fitflow_auth_register_failed',
+      status: register.status,
+      contentType,
+      correlationId,
+    }));
     sleep(1);
     return;
   }
