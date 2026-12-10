@@ -674,40 +674,40 @@ jobs:
               logs_file="$RUNNER_TEMP/e2e-failure-logs.txt"
               "${compose[@]}" logs --no-color --tail 50 >"$logs_file" 2>&1 || true
               python3 - "$logs_file" <<'PY'
-              import os
-              import re
-              import sys
-              from pathlib import Path
+          import os
+          import re
+          import sys
+          from pathlib import Path
 
-              logs = Path(sys.argv[1]).read_text(errors="replace")
-              for name in (
-                  "E2E_POSTGRES_PASSWORD",
-                  "E2E_JWT_SECRET",
-                  "E2E_INTERNAL_GATEWAY_SECRET",
-                  "E2E_OPENAI_API_KEY",
-                  "GRAFANA_ADMIN_PASSWORD",
-                  "E2E_JWT_TOKEN",
-              ):
-                  value = os.environ.get(name)
-                  if value:
-                      logs = logs.replace(value, "[REDACTED]")
-              logs = re.sub(
-                  r"(?i)(authorization\s*[:=]\s*)(?:(?:bearer|basic)\s+)?[^\s,;\"']+",
-                  r"\1[REDACTED]",
-                  logs,
-              )
-              logs = re.sub(
-                  r"(?i)((?:password|token|secret|api[_-]?key|credential|private[_-]?key)\s*[:=]\s*)[^\s,;\"']+",
-                  r"\1[REDACTED]",
-                  logs,
-              )
-              logs = re.sub(
-                  r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
-                  "[JWT-REDACTED]",
-                  logs,
-              )
-              print(logs, end="")
-              PY
+          logs = Path(sys.argv[1]).read_text(errors="replace")
+          for name in (
+              "E2E_POSTGRES_PASSWORD",
+              "E2E_JWT_SECRET",
+              "E2E_INTERNAL_GATEWAY_SECRET",
+              "E2E_OPENAI_API_KEY",
+              "GRAFANA_ADMIN_PASSWORD",
+              "E2E_JWT_TOKEN",
+          ):
+              value = os.environ.get(name)
+              if value:
+                  logs = logs.replace(value, "[REDACTED]")
+          logs = re.sub(
+              r"(?i)(authorization\s*[:=]\s*)(?:(?:bearer|basic)\s+)?[^\s,;\"']+",
+              r"\1[REDACTED]",
+              logs,
+          )
+          logs = re.sub(
+              r"(?i)((?:password|token|secret|api[_-]?key|credential|private[_-]?key)\s*[:=]\s*)[^\s,;\"']+",
+              r"\1[REDACTED]",
+              logs,
+          )
+          logs = re.sub(
+              r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b",
+              "[JWT-REDACTED]",
+              logs,
+          )
+          print(logs, end="")
+          PY
             fi
             "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true

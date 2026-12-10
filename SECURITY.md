@@ -17,6 +17,10 @@ Before production release:
 2. Create a new App Password only if SMTP is required, and provision it as `SPRING_MAIL_PASSWORD` in the production secret store.
 3. Keep the historical Gitleaks finding visible; revocation does not remove the Git-history exposure. Do not allowlist this finding or weaken history scanning. A history rewrite requires a separately approved, coordinated operation because it changes published Git history.
 
+## Historical local Terraform default
+
+The full-history FitFlow scan also detects the former local PostgreSQL admin-password default in `terraform/variables.tf`, commit `094a1b4dd2635ab56a9c0b06daf986775bd73fa0`, line 68. The active PR #4 removes that default and requires a separate sensitive `postgres_admin_password` input with a minimum length. The historical finding is not ignored: there is no independent evidence that the old value was never used, and Git history has not been rewritten. Rotate the local database credential if it was used; keep this finding visible until the owner confirms the exposure is resolved.
+
 ## Runtime hardening
 
 - Deploy only immutable commit revisions recorded in `runtime-manifest.json`.
@@ -28,7 +32,7 @@ Before production release:
 ## CI security gates
 
 - Gitleaks scans full Git history.
-- `.gitleaksignore` contains only exact fingerprints for literal `ci-placeholder` values assigned to CI-only test-secret variables; these are not credentials, and the historical SMTP finding is not ignored.
+- `.gitleaksignore` contains exact fingerprints only for verified CI test placeholders, public pinned commit IDs, and retired Helm sample placeholders. It does not ignore the historical Terraform password finding or the historical SMTP credential.
 - Trivy 0.77.0 scans source, dependencies, secrets, and infrastructure configuration; HIGH and CRITICAL findings fail the gate.
 - CodeQL analyzes Java code.
 - The hosted FitFlow pipeline checks dependency trees for eight backend services, sequentially builds the E2E Compose set, generates CycloneDX SBOMs for its six application/frontend images, and scans those images for HIGH and CRITICAL vulnerabilities.
