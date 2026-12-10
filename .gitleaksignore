@@ -22,3 +22,4 @@ bc150509c50adc39be60fe9d550873ac7bc6de79:.github/workflows/ci.yml:generic-api-ke
 707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:10
 54c676a2ac686673a20df29d1b9550bedbc9627c:.github/workflows/ci.yml:generic-api-key:23
 54c676a2ac686673a20df29d1b9550bedbc9627c:.github/workflows/ci.yml:generic-api-key:24
+884b1e6bd939efbe8dc02f2f2eb3c57fd71961ed:.github/workflows/k6-otel-load.yml:generic-api-key:25
