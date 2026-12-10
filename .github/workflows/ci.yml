@@ -525,7 +525,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "$RUNNER_TEMP/docker-build-diagnostics"
-          services=(eureka-server api-gateway training-service trains-service recommendation-service frontend jaeger)
+          services=(eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend jaeger)
           for service in "${services[@]}"; do
             log="$RUNNER_TEMP/docker-build-${service}.log"
             echo "::group::Build ${service}"
