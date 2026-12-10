@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET; do
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD SPRING_MAIL_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
