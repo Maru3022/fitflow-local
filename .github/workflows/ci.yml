@@ -851,8 +851,10 @@ jobs:
           now = int(time.time())
           claims = {
               "iss": "fitflow",
+              "aud": ["fitflow-api"],
               "sub": str(uuid.uuid4()),
               "iat": now,
+              "nbf": now - 1,
               "exp": now + 600,
               "role": "ATHLETE",
               "type": "access",
