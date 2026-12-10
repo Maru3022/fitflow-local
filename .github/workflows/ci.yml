@@ -253,17 +253,30 @@ jobs:
           retention-days: 7
 
   eureka-runtime-e2e:
-    name: Eureka to Gateway runtime E2E
+    name: Isolated Eureka and observability runtime E2E
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
-      E2E_PROJECT_NAME: fitflow-eureka-e2e-${{ github.run_id }}-${{ github.run_attempt }}
-      E2E_POSTGRES_PASSWORD: e2e-only-postgres-password
-      E2E_JWT_SECRET: e2e-only-signing-key-with-at-least-32-bytes
-      E2E_INTERNAL_GATEWAY_SECRET: e2e-only-internal-gateway-secret
+      GRAFANA_ADMIN_USER: fitflow-ci
+      OBSERVABILITY_PROJECT_NAME: fitflow-observability-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout FitFlow manifest and Compose files
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Set unique isolated project name
+        shell: bash
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}" | sha256sum | cut -c1-12)"
+          echo "E2E_PROJECT_NAME=fitflow-smoke-${suffix}" >> "$GITHUB_ENV"
+      - name: Generate masked ephemeral smoke credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in E2E_POSTGRES_PASSWORD E2E_JWT_SECRET E2E_INTERNAL_GATEWAY_SECRET E2E_OPENAI_API_KEY GRAFANA_ADMIN_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
       - name: Read pinned service revisions
         id: pins
         run: |
@@ -282,6 +295,13 @@ jobs:
               key = names.get(application["service"])
               if key:
                   print(f"{key}={application['sha']}")
+          recommendation = next(
+              repository for repository in json.loads(
+                  Path("runtime-manifest.json").read_text()
+              )["supportingRepositories"]
+              if repository["repository"] == "https://github.com/Maru3022/Recommendation-Service"
+          )
+          print(f"recommendation={recommendation['sha']}")
           PY
       - name: Checkout Eureka Server
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
@@ -307,6 +327,30 @@ jobs:
           repository: Maru3022/Trains-Service
           ref: ${{ steps.pins.outputs.trains }}
           path: integration/trains-service
+      - name: Checkout Recommendation-Service observability configuration
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
+      - name: Read-only hosted runner resource preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          available_kib="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
+          docker_limit="$(docker info --format '{{.MemTotal}}')"
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          disk_available_kib="$(df -Pk "$docker_root" | awk 'NR == 2 {print $4}')"
+          map_count="$(sysctl -n vm.max_map_count)"
+          printf 'MemAvailableKiB=%s DockerMemoryBytes=%s DockerRoot=%s DockerDiskAvailableKiB=%s vm.max_map_count=%s\n' \
+            "$available_kib" "$docker_limit" "$docker_root" "$disk_available_kib" "$map_count"
+          if [ "$available_kib" -lt $((12 * 1024 * 1024)) ] \
+            || [ "$docker_limit" -lt $((12 * 1024 * 1024 * 1024)) ] \
+            || [ "$disk_available_kib" -lt $((20 * 1024 * 1024)) ] \
+            || [ "$map_count" -lt 262144 ]; then
+            echo "Insufficient read-only runner capacity for the bounded runtime; no builds or containers will be started." >&2
+            exit 1
+          fi
       - name: Validate isolated Compose model
         run: |
           docker compose -f compose.eureka-e2e.yaml config --quiet
@@ -321,6 +365,16 @@ jobs:
             echo "The unique E2E network already exists; refusing to reuse it." >&2
             exit 1
           fi
+          FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default" \
+            docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+              -f integration/recommendation-service/docker-compose.observability.yml config --quiet
+          for volume in loki-data promtail-positions prometheus-data grafana-data; do
+            name="${OBSERVABILITY_PROJECT_NAME}_${volume}"
+            if docker volume inspect "$name" >/dev/null 2>&1; then
+              echo "The unique observability volume already exists; refusing to reuse it." >&2
+              exit 1
+            fi
+          done
           docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-before-e2e.txt"
       - name: Confirm exact pinned checkouts
         shell: bash
@@ -330,6 +384,7 @@ jobs:
           test "$(git -C integration/api-gateway rev-parse HEAD)" = "${{ steps.pins.outputs.gateway }}"
           test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
           test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
+          test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
       - name: Build pinned service images sequentially
         run: docker compose --parallel 1 -f compose.eureka-e2e.yaml build
       - name: Run real Eureka registration, routing, and recovery scenario
@@ -337,11 +392,17 @@ jobs:
         run: |
           set -Eeuo pipefail
           compose=(docker compose -f compose.eureka-e2e.yaml)
+          observability=(docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+            -f integration/recommendation-service/docker-compose.observability.yml)
+          export FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default"
           cleanup() {
             result=$?
             if [ "$result" -ne 0 ]; then
-              "${compose[@]}" logs --no-color || true
+              echo "Isolated runtime failed; sanitized application logs follow:"
+              "${compose[@]}" ps --all || true
+              "${compose[@]}" logs --no-color --tail 50 || true
             fi
+            "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
             docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-after-e2e.txt"
             if ! diff -u "$RUNNER_TEMP/volumes-before-e2e.txt" "$RUNNER_TEMP/volumes-after-e2e.txt"; then
@@ -352,8 +413,8 @@ jobs:
           }
           trap cleanup EXIT
 
-          "${compose[@]}" up -d --wait --wait-timeout 180 postgres redis kafka eureka-server
-          "${compose[@]}" up -d --wait --wait-timeout 300 training-service trains-service
+          "${compose[@]}" up -d --wait --wait-timeout 300 postgres redis kafka elasticsearch eureka-server jaeger otel-collector
+          "${compose[@]}" up -d --wait --wait-timeout 300 training-service trains-service recommendation-service
           "${compose[@]}" up -d --wait --wait-timeout 180 api-gateway
 
           registry_url=http://127.0.0.1:18761/eureka/apps
@@ -414,13 +475,16 @@ jobs:
               sleep 2
             done
             echo "Gateway $path did not recover to HTTP 200 (last status: ${status:-none})" >&2
-            cat "$RUNNER_TEMP/e2e-response.json" 2>/dev/null || true
             return 1
           }
 
           wait_for_up_instance TRAINING-SERVICE
           wait_for_up_instance TRAINS-SERVICE
           wait_for_up_instance API-GATEWAY
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:16686/ >/dev/null
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:13133/ >/dev/null
 
           python3 - <<'PY' > "$RUNNER_TEMP/e2e.jwt"
           import base64
@@ -452,6 +516,8 @@ jobs:
           PY
           jwt=$(cat "$RUNNER_TEMP/e2e.jwt")
           echo "::add-mask::$jwt"
+          export E2E_JWT_TOKEN="$jwt"
+          bash ./scripts/verify-observability-runtime.sh
 
           wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
@@ -459,7 +525,6 @@ jobs:
             -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/exercises)
           test "$training_status" = "200" || {
             echo "Gateway -> Training-Service returned HTTP $training_status" >&2
-            cat "$RUNNER_TEMP/training-response.json"
             exit 1
           }
           echo "Gateway -> Training-Service /api/v1/exercises returned HTTP 200"
@@ -470,7 +535,6 @@ jobs:
             -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/plans)
           test "$trains_status" = "200" || {
             echo "Gateway -> Trains-Service returned HTTP $trains_status" >&2
-            cat "$RUNNER_TEMP/trains-response.json"
             exit 1
           }
           echo "Gateway -> Trains-Service returned HTTP 200"
@@ -500,4 +564,11 @@ jobs:
           wait_for_up_route /api/v1/exercises
       - name: Cleanup isolated Eureka E2E containers
         if: always()
-        run: docker compose -f compose.eureka-e2e.yaml down --remove-orphans --volumes --timeout 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          export FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default"
+          docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+            -f integration/recommendation-service/docker-compose.observability.yml \
+            down --remove-orphans --volumes --timeout 5
+          docker compose -f compose.eureka-e2e.yaml down --remove-orphans --volumes --timeout 5

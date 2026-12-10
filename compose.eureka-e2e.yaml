@@ -18,6 +18,22 @@ services:
       retries: 20
     mem_limit: 512m
 
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.2.5
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    tmpfs:
+      - /usr/share/elasticsearch/data:rw,size=1g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS \"http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s\""]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    mem_limit: 1g
+
   redis:
     image: redis:7-alpine
     healthcheck:
@@ -67,6 +83,28 @@ services:
       start_period: 60s
     mem_limit: 512m
 
+  jaeger:
+    image: fitflow-jaeger:2.23.0-local
+    build:
+      context: .
+      dockerfile: Jaeger.Dockerfile
+    ports:
+      - 127.0.0.1:16686:16686
+    mem_limit: 512m
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - 127.0.0.1:13133:13133
+      - 127.0.0.1:8888:8888
+    depends_on:
+      jaeger:
+        condition: service_started
+    mem_limit: 256m
+
   training-service:
     image: ${E2E_PROJECT_NAME}-training-service
     build:
@@ -86,6 +124,10 @@ services:
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
       EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
       EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: "15"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       JWT_SECRET: ${E2E_JWT_SECRET:?E2E_JWT_SECRET is required}
       INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
@@ -98,6 +140,8 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8085/actuator/health/readiness"]
       interval: 5s
@@ -105,6 +149,40 @@ services:
       retries: 40
       start_period: 90s
     mem_limit: 768m
+
+  recommendation-service:
+    image: ${E2E_PROJECT_NAME}-recommendation-service
+    build:
+      context: ./integration/recommendation-service
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SERVER_PORT: "8026"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/recommendation_db
+      SPRING_DATASOURCE_USERNAME: fitflow
+      SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OPENAI_API_KEY: ${E2E_OPENAI_API_KEY:?E2E_OPENAI_API_KEY is required}
+      FITFLOW_MEDIA_STORAGE: /tmp/fitflow-smoke-uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8026/actuator/health/readiness | grep -q UP"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 90s
+    mem_limit: 1g
 
   trains-service:
     image: ${E2E_PROJECT_NAME}-trains-service
@@ -125,6 +203,10 @@ services:
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
       EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
       EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: "15"
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
     depends_on:
       postgres:
@@ -135,6 +217,8 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8035/actuator/health/readiness"]
       interval: 5s
@@ -160,6 +244,11 @@ services:
       EUREKA_INSTANCE_LEASE_RENEWAL_INTERVAL_IN_SECONDS: "5"
       EUREKA_INSTANCE_LEASE_EXPIRATION_DURATION_IN_SECONDS: "15"
       SPRING_CLOUD_LOADBALANCER_CACHE_TTL: 5s
+      SPRING_APPLICATION_NAME: api-gateway
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
       JWT_SECRET: ${E2E_JWT_SECRET:?E2E_JWT_SECRET is required}
       INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
@@ -170,6 +259,8 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8075/actuator/health/liveness"]
       interval: 5s

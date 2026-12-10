@@ -1,0 +1,28 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  api-gateway:
+    environment:
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
+  training-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+      SPRING_FLYWAY_ENABLED: "false"
+      # This override is only for the disposable hosted test database.
+      # Production keeps Hibernate schema validation and Flyway migrations.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: create-drop
+  training-nutrition:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  recommendation-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  saga-orchestrator:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+  trains-service:
+    environment:
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required for isolated OTel runtime}
