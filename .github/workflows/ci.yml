@@ -257,7 +257,7 @@ jobs:
                 -DoutputType=text \
                 -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt"
             )
-            grep -E 'org\\.springframework(\\.boot|\\.cloud)?:|com\\.netflix\\.(eureka|discovery):' \
+            grep -E 'org\.springframework(\.boot|\.cloud)?:|com\.netflix\.(eureka|discovery):' \
               "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
             echo "::endgroup::"
           done
@@ -275,7 +275,7 @@ jobs:
               "com.google.guava:guava": "33.7.2-jre",
               "com.fasterxml.jackson.core:jackson-databind": "2.21.8",
           }
-          pattern = re.compile(r"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):jar:([^:\\s]+):(compile|runtime)\\b")
+          pattern = re.compile(r"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):jar:([^:\s]+):(compile|runtime)\b")
           root = Path(os.environ["RUNNER_TEMP"]) / "dependency-trees"
           failed = False
           for report in sorted(root.glob("*.txt")):
