@@ -736,11 +736,15 @@ jobs:
               return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
           header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+          now = int(time.time())
           claims = {
+              "iss": "fitflow",
+              "aud": ["fitflow-api"],
               "sub": str(uuid.uuid4()),
-              "role": "USER",
+              "role": "ATHLETE",
               "type": "access",
-              "exp": int(time.time()) + 600,
+              "iat": now,
+              "exp": now + 600,
           }
           payload = encode(json.dumps(claims, separators=(",", ":")).encode())
           unsigned = f"{header}.{payload}"
