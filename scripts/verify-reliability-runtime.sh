@@ -169,7 +169,7 @@ circuit_state_value() {
   # equivalent Micrometer gauge from the already-permitted Prometheus endpoint.
   curl --fail --silent --show-error "$gateway_url/actuator/prometheus" |
     awk -v name="trainsCircuitBreaker" -v state="$state" '
-      $1 ~ /^resilience4j_circuitbreaker_state\\{/ &&
+      $1 ~ /^resilience4j_circuitbreaker_state\{/ &&
       index($1, "name=\"" name "\"") &&
       index($1, "state=\"" state "\"") {
         print $NF
