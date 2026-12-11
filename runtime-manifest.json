@@ -80,7 +80,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "security/fix-transitive-vulnerabilities",
-      "sha": "41190f37d61b6b135cfff02ca0865bdfba4d4aa5",
+      "sha": "e5413179e311c5a1ed3babb4b62bcb34f0313c8a",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
