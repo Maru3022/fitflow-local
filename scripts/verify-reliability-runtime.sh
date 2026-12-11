@@ -186,7 +186,7 @@ circuit_state_value() {
   metrics="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
     "$management_url/actuator/prometheus")" || return 1
   # Aggregate every matching series: an active state is represented by a gauge of 1.
-  printf '%s\\n' "$metrics" |
+  printf '%s\n' "$metrics" |
     awk -v name="trainsCircuitBreaker" -v state="$state" '
       $1 ~ /^resilience4j_circuitbreaker_state\{/ &&
       index($1, "name=\"" name "\"") &&
