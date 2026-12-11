@@ -68,7 +68,7 @@ post_create="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/block3-post-created.json" -w '%{http_code}' \
   -H 'Content-Type: application/json' \
   -H "Authorization: Bearer $token" \
-  -d "{\"authorDisplayName\":\"Block 3\",\"text\":\"Integrated runtime evidence\",\"postType\":\"FREEFORM\",\"tags\":[\"block3\"],\"visibility\":\"PUBLIC\"}" \
+  -d "{\"authorId\":\"attacker-controlled-id\",\"authorDisplayName\":\"Block 3\",\"text\":\"Integrated runtime evidence\",\"postType\":\"FREEFORM\",\"tags\":[\"block3\"],\"visibility\":\"PUBLIC\"}" \
   "$gateway_url/api/v1/posts")"
 if [ "$post_create" != "201" ]; then
   echo "Recommendation post creation returned HTTP $post_create" >&2
@@ -81,8 +81,91 @@ post_get_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -H "Authorization: Bearer $token" \
   "$gateway_url/api/v1/posts/$post_id")"
 test "$post_get_status" = "200"
-jq -e --arg id "$post_id" --arg text "Integrated runtime evidence" \
-  '.id == $id and .text == $text' "$RUNNER_TEMP/block3-post-get.json" >/dev/null
+jq -e --arg id "$post_id" --arg text "Integrated runtime evidence" --arg author "$user_id" \
+  '.id == $id and .text == $text and .authorId == $author' "$RUNNER_TEMP/block3-post-get.json" >/dev/null
+jq -e --arg author "$user_id" '.authorId == $author' "$RUNNER_TEMP/block3-post-created.json" >/dev/null
+echo "PostController ignored a spoofed authorId and returned the authenticated author"
+
+action_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-post-action.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $token" \
+  -d '{"userId":"attacker-controlled-id","actionType":"LIKE"}' \
+  "$gateway_url/api/v1/posts/$post_id/actions")"
+test "$action_status" = "200"
+jq -e --arg user "$user_id" --arg post "$post_id" \
+  '.userId == $user and .postId == $post and .actionType == "LIKE"' \
+  "$RUNNER_TEMP/block3-post-action.json" >/dev/null
+
+history_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-post-history.json" -w '%{http_code}' \
+  -H "Authorization: Bearer $token" "$gateway_url/api/v1/posts/history")"
+test "$history_status" = "200"
+jq -e --arg user "$user_id" --arg post "$post_id" \
+  'type == "array" and any(.[]; .userId == $user and .postId == $post and .actionType == "LIKE")' \
+  "$RUNNER_TEMP/block3-post-history.json" >/dev/null
+
+other_username="block3_other_${suffix}"
+other_password="$(openssl rand -hex 24)"
+other_email="${other_username}@example.test"
+other_register="$(curl -sS --fail --connect-timeout 3 --max-time 20 \
+  -H 'Content-Type: application/json' \
+  -d "{\\"username\\":\\"$other_username\\",\\"email\\":\\"$other_email\\",\\"fullName\\":\\"Block 3 Other User\\",\\"password\\":\\"$other_password\\"}" \
+  "$gateway_url/api/v1/auth/register")"
+other_token="$(printf '%s' "$other_register" | jq -er '.accessToken')"
+other_user_id="$(printf '%s' "$other_register" | jq -er '.user.id')"
+test "$other_user_id" != "$user_id"
+
+other_history_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-other-history.json" -w '%{http_code}' \
+  -H "Authorization: Bearer $other_token" "$gateway_url/api/v1/posts/history")"
+test "$other_history_status" = "200"
+jq -e 'type == "array" and length == 0' "$RUNNER_TEMP/block3-other-history.json" >/dev/null
+echo "PostController action history is isolated to the authenticated user"
+
+private_post_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-private-post-created.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $token" \
+  -d '{"authorId":"attacker-controlled-id","authorDisplayName":"Block 3","text":"Private visibility acceptance fixture","postType":"FREEFORM","visibility":"PRIVATE"}' \
+  "$gateway_url/api/v1/posts")"
+test "$private_post_status" = "201"
+private_post_id="$(jq -er '.id' "$RUNNER_TEMP/block3-private-post-created.json")"
+jq -e --arg author "$user_id" '.authorId == $author' \
+  "$RUNNER_TEMP/block3-private-post-created.json" >/dev/null
+
+private_owner_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-private-owner.json" -w '%{http_code}' \
+  -H "Authorization: Bearer $token" "$gateway_url/api/v1/posts/$private_post_id")"
+test "$private_owner_status" = "200"
+private_other_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-private-other.json" -w '%{http_code}' \
+  -H "Authorization: Bearer $other_token" "$gateway_url/api/v1/posts/$private_post_id")"
+test "$private_other_status" = "404"
+
+delete_other_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o /dev/null -w '%{http_code}' -X DELETE \
+  -H "Authorization: Bearer $other_token" "$gateway_url/api/v1/posts/$private_post_id")"
+test "$delete_other_status" = "403"
+private_owner_after_denied_delete="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer $token" "$gateway_url/api/v1/posts/$private_post_id")"
+test "$private_owner_after_denied_delete" = "200"
+delete_owner_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o /dev/null -w '%{http_code}' -X DELETE \
+  -H "Authorization: Bearer $token" "$gateway_url/api/v1/posts/$private_post_id")"
+test "$delete_owner_status" = "204"
+
+private_deleted_status=200
+for _ in $(seq 1 15); do
+  private_deleted_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+    -o /dev/null -w '%{http_code}' \
+    -H "Authorization: Bearer $token" "$gateway_url/api/v1/posts/$private_post_id" || true)"
+  [ "$private_deleted_status" = "404" ] && break
+  sleep 1
+done
+test "$private_deleted_status" = "404"
+echo "PostController verified PRIVATE visibility, 403/204 delete ownership, and action/history identity"
 
 feed_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/block3-feed.json" -w '%{http_code}' \
