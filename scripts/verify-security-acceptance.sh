@@ -144,11 +144,15 @@ def encode(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
 
 header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+now = int(time.time())
 claims = {
-    "sub": "expired-security-probe",
-    "role": "USER",
+    "iss": "fitflow",
+    "aud": ["fitflow-api"],
+    "sub": str(uuid.uuid4()),
+    "role": "ATHLETE",
     "type": "access",
-    "exp": int(time.time()) - 60,
+    "iat": now - 120,
+    "exp": now - 60,
 }
 payload = encode(json.dumps(claims, separators=(",", ":")).encode())
 unsigned = f"{header}.{payload}"
