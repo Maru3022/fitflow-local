@@ -45,6 +45,7 @@ jobs:
       - name: Pull Collector image
         run: docker compose -f compose.yaml pull otel-collector
       - name: Build temporary Jaeger image
+        id: jaeger_build
         run: docker compose -f compose.yaml build jaeger
       - name: Start Jaeger and Collector
         run: docker compose -f compose.yaml up -d jaeger otel-collector
@@ -77,7 +78,7 @@ jobs:
         if: always()
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 otel/opentelemetry-collector-contrib:0.166.0
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
-        if: always()
+        if: always() && steps.jaeger_build.outcome == 'success'
         run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow-jaeger:2.23.0-local
       - name: Stop trace backend and collector
         if: always()
