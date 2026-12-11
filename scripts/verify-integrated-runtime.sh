@@ -110,7 +110,7 @@ other_password="$(openssl rand -hex 24)"
 other_email="${other_username}@example.test"
 other_register="$(curl -sS --fail --connect-timeout 3 --max-time 20 \
   -H 'Content-Type: application/json' \
-  -d "{\\"username\\":\\"$other_username\\",\\"email\\":\\"$other_email\\",\\"fullName\\":\\"Block 3 Other User\\",\\"password\\":\\"$other_password\\"}" \
+  -d "{\"username\":\"$other_username\",\"email\":\"$other_email\",\"fullName\":\"Block 3 Other User\",\"password\":\"$other_password\"}" \
   "$gateway_url/api/v1/auth/register")"
 other_token="$(printf '%s' "$other_register" | jq -er '.accessToken')"
 other_user_id="$(printf '%s' "$other_register" | jq -er '.user.id')"
