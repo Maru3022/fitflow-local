@@ -6,6 +6,7 @@ set -Eeuo pipefail
 : "${RUNNER_TEMP:?missing runner temporary directory}"
 
 gateway_url=http://127.0.0.1:18075
+management_url=http://127.0.0.1:18081
 compose=(docker compose -f compose.eureka-e2e.yaml)
 
 outbox_table="$("${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -Atqc "SELECT to_regclass('public.outbox_events')")"
@@ -162,12 +163,30 @@ echo "Training-Service restart recovery completed"
 # Evidence closure: assert state transitions and persisted business data.
 # All resources remain isolated to this ephemeral Compose project.
 
+wait_for_management_prometheus() {
+  local status=
+  for _ in $(seq 1 30); do
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --connect-timeout 2 --max-time 5 "$management_url/actuator/prometheus" || true)"
+    if [ "$status" = "200" ]; then
+      echo "Gateway management Prometheus endpoint is reachable on port 8081"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Gateway management Prometheus endpoint did not return HTTP 200 on port 8081 (last status: ${status:-no response})" >&2
+  return 1
+}
+
 circuit_state_value() {
   local state=$1
-  # The Gateway intentionally exposes only health and Prometheus Actuator endpoints.
-  # Read the Resilience4j gauge from the already-permitted Prometheus endpoint.
+  local metrics
+  # MANAGEMENT_SERVER_PORT is isolated on 8081; it is deliberately separate
+  # from the public Gateway application port 8075.
+  metrics="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
+    "$management_url/actuator/prometheus")" || return 1
   # Aggregate every matching series: an active state is represented by a gauge of 1.
-  curl --fail --silent --show-error "$gateway_url/actuator/prometheus" |
+  printf '%s\\n' "$metrics" |
     awk -v name="trainsCircuitBreaker" -v state="$state" '
       $1 ~ /^resilience4j_circuitbreaker_state\{/ &&
       index($1, "name=\"" name "\"") &&
@@ -264,6 +283,7 @@ wait_for_trains_registration() {
   return 1
 }
 echo "Verifying explicit CircuitBreaker state transitions"
+wait_for_management_prometheus
 docker compose -f compose.eureka-e2e.yaml stop trains-service
 for attempt in $(seq 1 10); do
   status="$(gateway_status /api/v1/plans)"
