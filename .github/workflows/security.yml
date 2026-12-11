@@ -2,9 +2,9 @@ name: Security
 
 on:
   pull_request:
-    branches: [main, feat/block5-product-e2e-security]
+    branches: [main, feat/block5-product-e2e-security, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   push:
-    branches: [main, security/scan-first-party-images]
+    branches: [main, security/scan-first-party-images, fix/e2e-build-one-by-one-diagnostics]
   schedule:
     - cron: '37 4 * * 1'
   workflow_dispatch:
@@ -27,13 +27,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Reject suppression of known Terraform history finding
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Fqx '094a1b4dd2635ab56a9c0b06daf986775bd73fa0:terraform/variables.tf:hashicorp-tf-password:68' .gitleaksignore 2>/dev/null; then
+            echo "Known historical Terraform finding must not be suppressed." >&2
+            exit 1
+          fi
       - name: Scan complete Git history and print redacted finding locations
         shell: bash
         run: |
           set +e
           docker run --rm --user "$(id -u):$(id -g)" \
             -v "${{ github.workspace }}:/repo" -v "$RUNNER_TEMP:/output" \
-            zricethezav/gitleaks:v8.30.0 detect --source=/repo --log-opts=HEAD \
+            zricethezav/gitleaks:v8.30.0 detect --source=/repo --log-opts=--all \
               --redact=100 --report-format=json --report-path=/output/gitleaks-report.json \
               --exit-code=1
           scan_status=$?

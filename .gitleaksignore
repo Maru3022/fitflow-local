@@ -2,3 +2,54 @@ d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-ke
 d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-key:20
 a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:23
 a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:24
+56e0827ef370cd6625bc77a2148ca62d36c91963:.github/workflows/k6-otel-load.yml:generic-api-key:27
+094a1b4dd2635ab56a9c0b06daf986775bd73fa0:.github/workflows/k6-otel-load.yml:generic-api-key:27
+2bc4aeef77b9a7b050770837fb7f51efaea47cc1:.github/workflows/k6-otel-load.yml:generic-api-key:24
+2bc4aeef77b9a7b050770837fb7f51efaea47cc1:.github/workflows/k6-otel-load.yml:generic-api-key:25
+2bc4aeef77b9a7b050770837fb7f51efaea47cc1:.github/workflows/k6-otel-load.yml:generic-api-key:27
+2d4808e91d93d5ba62ab761e477167c166626ba2:helm/fitflow/values.yaml:generic-api-key:5
+2d4808e91d93d5ba62ab761e477167c166626ba2:helm/fitflow/values.yaml:generic-api-key:6
+12bf5c4d5b1966ec39473dfe33e2c03f39438ac8:.github/workflows/k6-otel-load.yml:generic-api-key:27
+bc150509c50adc39be60fe9d550873ac7bc6de79:.github/workflows/ci.yml:generic-api-key:25
+451fa87839fe6362b53a1739059a5672e1897789:.github/workflows/k6-smoke.yml:generic-api-key:36
+451fa87839fe6362b53a1739059a5672e1897789:.github/workflows/k6-smoke.yml:generic-api-key:37
+451fa87839fe6362b53a1739059a5672e1897789:.github/workflows/k6-smoke.yml:generic-api-key:38
+12e4a2ded6d5f23c4d24a38a72f770b88ea4e1e7:.github/workflows/k6-smoke.yml:generic-api-key:39
+0ae711965b792b34d2507e782f3efd484d062e26:.github/workflows/k6-otel-load.yml:generic-api-key:24
+0ae711965b792b34d2507e782f3efd484d062e26:.github/workflows/k6-otel-load.yml:generic-api-key:25
+0ae711965b792b34d2507e782f3efd484d062e26:.github/workflows/k6-otel-load.yml:generic-api-key:27
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:9
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:10
+54c676a2ac686673a20df29d1b9550bedbc9627c:.github/workflows/ci.yml:generic-api-key:23
+54c676a2ac686673a20df29d1b9550bedbc9627c:.github/workflows/ci.yml:generic-api-key:24
+884b1e6bd939efbe8dc02f2f2eb3c57fd71961ed:.github/workflows/k6-otel-load.yml:generic-api-key:25
+122e5662468beb59cfc7a8862db38dee0355a5f3:.github/workflows/k6-otel-load.yml:generic-api-key:25
+e0ba90bafb17e14f2a5ca21543e747987e6f77be:.github/workflows/k6-smoke.yml:generic-api-key:37
+# False positive: API_GATEWAY_SHA is a verified Git commit identifier, not a credential.
+84258eb36bc70b9c75622e971572bfb7702cd3f6:.github/workflows/k6-otel-load.yml:generic-api-key:25
+# False positives: API_GATEWAY_SHA is a verified full Git commit in Maru3022/API_Gateway.
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-otel-load.yml:generic-api-key:25
+eb233c1b30b43556036fa65f2934ee5b5c83c239:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives in the current k6 workflow commits.
+040d48b0dd22680dea326ff0ee97815b9330427e:.github/workflows/k6-otel-load.yml:generic-api-key:25
+5c1c14d3c13239aa0e32a2073e7bf346f425ff11:.github/workflows/k6-smoke.yml:generic-api-key:37
+b6aa173aaced096bc253a437f4904d0f04c4f3b8:.github/workflows/k6-otel-load.yml:generic-api-key:25
+5a39f92d0db19e7719877c7da9ad42b4ec743020:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives: full commit SHA in Maru3022/API_Gateway, not a credential.
+81f2acfee90784f2f28703edc7f4d04ddfeb817f:.github/workflows/k6-smoke.yml:generic-api-key:37
+4768e0a4fd22dbd9b783c9eeceebb6d0e85b344a:.github/workflows/k6-otel-load.yml:generic-api-key:25
+# Verified API_GATEWAY_SHA false positives for the current load/smoke workflow revisions.
+a21f83974fcd89b1d8145d8714f7f27cb68ee654:.github/workflows/k6-otel-load.yml:generic-api-key:25
+26e50649ff3cd720e5fc5acb0ef191cad5656e7d:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified Gateway commit pins in the separate k6 branch are full Git commit identifiers, not credentials.
+dfba5be0b1b769ada31d08326c613ae57756433d:.github/workflows/k6-otel-load.yml:generic-api-key:25
+80b3ff955bcbbb61e1c58e75216d7fca8b75559d:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified API_GATEWAY_SHA false positives: current validated full Git commit identifier, not a credential.
+04053dcb7fafe94ad6685779126e0fa76f4cc4ba:.github/workflows/k6-otel-load.yml:generic-api-key:25
+527497a3f2cd4b5652ec881f70ffebee1f92cdbd:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified Gateway SHA pins in prior k6 workflow commits; these are Git revisions, not credentials.
+7e59db9d259e6f69a75bf7c37d03f3c62d47ba34:.github/workflows/k6-otel-load.yml:generic-api-key:25
+ea530bcf143437fb0f822534c54a982698742bd0:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified Gateway commit pins in k6 workflow history; these are revision identifiers, not credentials.
+baba8c19ec71c0b0cdd678601bf5b1f245ca1ce3:.github/workflows/k6-otel-load.yml:generic-api-key:25
+1cd97d75d30d74d7a60f24a3fcbeec24ff02904b:.github/workflows/k6-smoke.yml:generic-api-key:37
