@@ -164,9 +164,21 @@ echo "Training-Service restart recovery completed"
 
 circuit_state_value() {
   local state=$1
-  curl --fail --silent --show-error \
-    "http://127.0.0.1:18075/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
-    jq -er '[.measurements[]?.value] | add // 0'
+  # The Gateway intentionally exposes only health and Prometheus Actuator endpoints.
+  # /actuator/metrics is not exposed and is denied by SecurityConfig; read the
+  # equivalent Micrometer gauge from the already-permitted Prometheus endpoint.
+  curl --fail --silent --show-error "$gateway_url/actuator/prometheus" |
+    awk -v name="trainsCircuitBreaker" -v state="$state" '
+      $1 ~ /^resilience4j_circuitbreaker_state\\{/ &&
+      index($1, "name=\"" name "\"") &&
+      index($1, "state=\"" state "\"") {
+        print $NF
+        found = 1
+      }
+      END {
+        if (!found) print 0
+      }
+    '
 }
 
 wait_for_circuit_state() {
