@@ -177,7 +177,7 @@ circuit_state_value() {
         found = 1
       }
       END {
-        if (found) printf "%.0f\\n", maximum
+        if (found) print maximum
         else print 0
       }
     '
