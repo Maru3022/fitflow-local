@@ -94,7 +94,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "feature/api-gateway-hardening",
-      "sha": "4a5de4bc1c6238a97244542c43676555c04e04e5",
+      "sha": "902ca341c16b1e708cce8442e7d97c96ac4f0e5c",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
