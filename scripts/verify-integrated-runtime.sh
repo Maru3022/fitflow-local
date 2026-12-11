@@ -84,6 +84,18 @@ test "$post_get_status" = "200"
 jq -e --arg id "$post_id" --arg text "Integrated runtime evidence" \
   '.id == $id and .text == $text' "$RUNNER_TEMP/block3-post-get.json" >/dev/null
 
+post_action_status="$(curl -sS --connect-timeout 3 --max-time 20 \
+  -o "$RUNNER_TEMP/block3-post-action.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $token" \
+  -d '{"userId":"forged-user-id","actionType":"LIKE"}' \
+  "$gateway_url/api/v1/posts/$post_id/actions")"
+test "$post_action_status" = "200"
+jq -e --arg user "$user_id" --arg post "$post_id" \
+  '.userId == $user and .postId == $post and .actionType == "LIKE"' \
+  "$RUNNER_TEMP/block3-post-action.json" >/dev/null
+echo "Post action tracking uses the authenticated Gateway principal, not the request-body userId"
+
 feed_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/block3-feed.json" -w '%{http_code}' \
   -H "Authorization: Bearer $token" \
