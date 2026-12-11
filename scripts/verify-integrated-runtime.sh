@@ -167,6 +167,20 @@ done
 test "$private_deleted_status" = "404"
 echo "PostController verified PRIVATE visibility, 403/204 delete ownership, and action/history identity"
 
+search_status="$(curl -sS --connect-timeout 3 --max-time 30 \
+  -o "$RUNNER_TEMP/block3-ai-search-fallback.json" -w '%{http_code}' \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $token" \
+  -d '{"query":"Integrated runtime evidence","userId":"attacker-controlled-id"}' \
+  "$gateway_url/api/v1/search/search")"
+test "$search_status" = "200"
+jq -e '
+  (.posts | type) == "array"
+  and (.aiExplanation | type) == "string"
+  and (.aiExplanation | contains("AI processing is disabled"))
+' "$RUNNER_TEMP/block3-ai-search-fallback.json" >/dev/null
+echo "Semantic search HTTP route succeeded with local fallback while external OpenAI processing was explicitly disabled"
+
 feed_status="$(curl -sS --connect-timeout 3 --max-time 20 \
   -o "$RUNNER_TEMP/block3-feed.json" -w '%{http_code}' \
   -H "Authorization: Bearer $token" \
