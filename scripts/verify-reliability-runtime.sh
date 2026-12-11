@@ -165,18 +165,20 @@ echo "Training-Service restart recovery completed"
 circuit_state_value() {
   local state=$1
   # The Gateway intentionally exposes only health and Prometheus Actuator endpoints.
-  # /actuator/metrics is not exposed and is denied by SecurityConfig; read the
-  # equivalent Micrometer gauge from the already-permitted Prometheus endpoint.
+  # Read the Resilience4j gauge from the already-permitted Prometheus endpoint.
+  # Aggregate every matching series: an active state is represented by a gauge of 1.
   curl --fail --silent --show-error "$gateway_url/actuator/prometheus" |
     awk -v name="trainsCircuitBreaker" -v state="$state" '
       $1 ~ /^resilience4j_circuitbreaker_state\{/ &&
       index($1, "name=\"" name "\"") &&
       index($1, "state=\"" state "\"") {
-        print $NF
+        value = $NF + 0
+        if (!found || value > maximum) maximum = value
         found = 1
       }
       END {
-        if (!found) print 0
+        if (found) printf "%.0f\\n", maximum
+        else print 0
       }
     '
 }
