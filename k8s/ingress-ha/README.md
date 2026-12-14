@@ -22,8 +22,9 @@ container used by local Docker Compose.
 
 ## Install / render
 
-Requires Kubernetes 1.30-1.37, Helm 3.19+, a cloud provider (or an independently
-operated load-balancer implementation such as MetalLB), and a DNS name.
+Requires a Kubernetes version supported by the pinned NGINX Ingress Controller
+5.8.2 chart, Helm 3.19+, a cloud provider (or an independently operated
+load-balancer implementation such as MetalLB), and a DNS name.
 
 ```bash
 helm upgrade --install fitflow-ingress oci://ghcr.io/nginx/charts/nginx-ingress \
@@ -42,8 +43,9 @@ The chart creates an IngressClass named `nginx` with controller
 ## Required environment-specific work
 
 1. Configure the cloud provider's external load balancer, or install and configure
-   MetalLB on bare metal. Without an implementation, a Service of type LoadBalancer
-   stays pending and there is no public IP.
+   MetalLB on bare metal. Prefer a cloud-managed external load balancer or MetalLB
+   in BGP mode with redundant peers for active-active external distribution. Without
+   an implementation, a Service of type LoadBalancer stays pending and there is no public IP.
 2. Point `api.fitflow.example.com` to the external load-balancer IP.
 3. Create the `fitflow-api-tls` Secret in namespace `fitness-platform` with a
    valid certificate and key (or install cert-manager and issue it).
