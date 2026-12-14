@@ -13,7 +13,9 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$site"
+chmod 755 "$site"
 printf '<!doctype html><html><body>fitflow-test-shell</body></html>\n' > "$site/index.html"
+chmod 644 "$site/index.html"
 docker network create "$network" >/dev/null
 
 docker run -d --name "$mock" --network "$network" --network-alias api-gateway \
