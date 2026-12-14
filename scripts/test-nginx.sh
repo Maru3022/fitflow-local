@@ -43,11 +43,17 @@ if ! docker exec "$nginx" nginx -t; then
   exit 1
 fi
 for attempt in $(seq 1 30); do
-  if curl --silent --fail http://127.0.0.1:18080/healthz >/dev/null; then break; fi
+  status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18080/healthz || true)"
+  if [[ "$status" == "200" ]]; then break; fi
   sleep 1
 done
+if [[ "$status" != "200" ]]; then
+  echo "Expected /healthz=200, got $status" >&2
+  docker logs "$nginx" >&2 || true
+  exit 1
+fi
 
-health="$(curl --silent --show-error --fail -i http://127.0.0.1:18080/healthz)"
+health="$(curl --silent --show-error -i http://127.0.0.1:18080/healthz)"
 grep -q 'HTTP/1.1 200' <<<"$health"
 grep -q 'X-Content-Type-Options: nosniff' <<<"$health"
 grep -q 'X-Frame-Options: SAMEORIGIN' <<<"$health"
@@ -59,7 +65,7 @@ spa="$(curl --silent --show-error --fail http://127.0.0.1:18080/a/client/route)"
 grep -q 'fitflow-test-shell' <<<"$spa"
 
 api="$(curl --silent --show-error --fail http://127.0.0.1:18080/api/probe)"
-grep -q '/api/probe|http|127.0.0.1' <<<"$api"
+grep -q '/api/probe|http|127.0.0.1:18080' <<<"$api"
 
 statuses="$(seq 1 100 | xargs -P 40 -I{} sh -c 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18080/api/rate-probe' | sort | uniq -c)"
 grep -q '429' <<<"$statuses"
