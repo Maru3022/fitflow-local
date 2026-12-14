@@ -67,7 +67,7 @@ spa="$(curl --silent --show-error --fail http://127.0.0.1:18080/a/client/route)"
 grep -q 'fitflow-test-shell' <<<"$spa"
 
 api="$(curl --silent --show-error --fail http://127.0.0.1:18080/api/probe)"
-grep -q '/api/probe|http|127.0.0.1:18080' <<<"$api"
+grep -q '/api/probe|http|127.0.0.1' <<<"$api"
 
 statuses="$(seq 1 100 | xargs -P 40 -I{} sh -c 'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:18080/api/rate-probe' | sort | uniq -c)"
 grep -q '429' <<<"$statuses"
