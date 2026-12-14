@@ -34,11 +34,11 @@ HTTPServer(("0.0.0.0", 8075), H).serve_forever()
 
 docker run --rm --network "$network" \
   -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
-  -v "$site:/usr/share/nginx/html:ro" nginx:1.27-alpine nginx -t
+  -v "$site:/usr/share/nginx/html:ro" nginx:1.31-alpine nginx -t
 
 docker run -d --name "$nginx" --network "$network" -p 127.0.0.1:18080:8080 \
   -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
-  -v "$site:/usr/share/nginx/html:ro" nginx:1.27-alpine >/dev/null
+  -v "$site:/usr/share/nginx/html:ro" nginx:1.31-alpine >/dev/null
 
 if ! docker exec "$nginx" nginx -t; then
   docker logs "$nginx" || true
