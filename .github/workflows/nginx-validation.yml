@@ -22,5 +22,24 @@ jobs:
         run: bash ./scripts/test-nginx.sh
       - name: Install k6
         uses: grafana/setup-k6-action@v1
+      - name: Start isolated Nginx load-test target
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nginx-site"
+          printf '<!doctype html><title>FitFlow Nginx test</title>\n' > "$RUNNER_TEMP/nginx-site/index.html"
+          docker run -d --name fitflow-nginx-k6 -p 127.0.0.1:18080:8080 \
+            -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$RUNNER_TEMP/nginx-site:/usr/share/nginx/html:ro" nginx:1.27-alpine
+          trap 'docker rm -f fitflow-nginx-k6 >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:18080/healthz >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs fitflow-nginx-k6
+          exit 1
       - name: Run bounded Nginx load test
         run: k6 run load/nginx-k6.js
+      - name: Stop isolated Nginx load-test target
+        if: always()
+        run: docker rm -f fitflow-nginx-k6 || true
