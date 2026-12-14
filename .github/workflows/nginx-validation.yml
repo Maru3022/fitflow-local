@@ -22,7 +22,7 @@ jobs:
           for name in INTERNAL_GATEWAY_SECRET JWT_SECRET; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
-            printf '%s=%s\\n' "$name" "$value" >> "$GITHUB_ENV"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
           done
       - name: Validate Compose model
         run: docker compose -f compose.yaml config --quiet
