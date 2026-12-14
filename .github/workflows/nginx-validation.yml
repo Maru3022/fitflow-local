@@ -45,7 +45,10 @@ jobs:
           chmod 755 "$RUNNER_TEMP/nginx-site"
           printf '<!doctype html><title>FitFlow Nginx test</title>\n' > "$RUNNER_TEMP/nginx-site/index.html"
           chmod 644 "$RUNNER_TEMP/nginx-site/index.html"
-          docker run -d --name fitflow-nginx-k6 -p 127.0.0.1:18080:8080 \
+          docker network create fitflow-nginx-k6-net
+          docker run -d --name fitflow-nginx-k6-mock --network fitflow-nginx-k6-net --network-alias api-gateway \
+            python:3.12-alpine python -m http.server 8075 --bind 0.0.0.0
+          docker run -d --name fitflow-nginx-k6 --network fitflow-nginx-k6-net -p 127.0.0.1:18080:8080 \
             -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
             -v "$RUNNER_TEMP/nginx-site:/usr/share/nginx/html:ro" nginx:1.31-alpine
           for attempt in $(seq 1 30); do
@@ -58,4 +61,6 @@ jobs:
         run: k6 run load/nginx-k6.js
       - name: Stop isolated Nginx load-test target
         if: always()
-        run: docker rm -f fitflow-nginx-k6 || true
+        run: |
+          docker rm -f fitflow-nginx-k6 fitflow-nginx-k6-mock || true
+          docker network rm fitflow-nginx-k6-net || true
