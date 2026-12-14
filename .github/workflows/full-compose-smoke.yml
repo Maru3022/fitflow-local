@@ -1,8 +1,6 @@
 name: Full Compose smoke
 
 on:
-  push:
-    branches: [fix/full-compose-smoke-resource-budget]
   pull_request:
     branches: [feat/block5-product-e2e-security]
   workflow_dispatch:

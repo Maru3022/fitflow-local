@@ -225,7 +225,7 @@
                                                                   "SPRING_DATA_REDIS_PORT":  "6379",
                                                                   "SPRING_DATA_REDIS_HOST":  "redis",
                                                                   "SPRING_DOCKER_COMPOSE_ENABLED":  "false",
-                                                                  "SPRING_FLYWAY_ENABLED":  "false",
+                                                                  "SPRING_FLYWAY_ENABLED":  "true",
                                                                   "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE":  "2",
                                                                   "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE":  "http://eureka-server:8761/eureka/",
                                                                   "SERVER_PORT":  "8085",
