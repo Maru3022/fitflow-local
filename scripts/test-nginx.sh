@@ -30,11 +30,18 @@ class H(BaseHTTPRequestHandler):
 HTTPServer(("0.0.0.0", 8075), H).serve_forever()
 ' >/dev/null
 
+docker run --rm --network "$network" \
+  -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
+  -v "$site:/usr/share/nginx/html:ro" nginx:1.27-alpine nginx -t
+
 docker run -d --name "$nginx" --network "$network" -p 127.0.0.1:18080:8080 \
   -v "$PWD/frontend.conf:/etc/nginx/conf.d/default.conf:ro" \
   -v "$site:/usr/share/nginx/html:ro" nginx:1.27-alpine >/dev/null
 
-docker exec "$nginx" nginx -t
+if ! docker exec "$nginx" nginx -t; then
+  docker logs "$nginx" || true
+  exit 1
+fi
 for attempt in $(seq 1 30); do
   if curl --silent --fail http://127.0.0.1:18080/healthz >/dev/null; then break; fi
   sleep 1
