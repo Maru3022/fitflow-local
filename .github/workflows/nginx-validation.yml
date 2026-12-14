@@ -1,7 +1,7 @@
 name: Nginx validation
 on:
   pull_request:
-    branches: [main, fix/nginx-hardening-and-validation]
+    branches: [main, fix/e2e-build-one-by-one-diagnostics, fix/nginx-hardening-and-validation]
   push:
     branches: [fix/nginx-hardening-and-validation]
   workflow_dispatch:
