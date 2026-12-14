@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/loki-loopback-port-for-smoke",
-      "sha": "3b47a94d3fc477a2fd20bc63658d2dace063b509",
+      "branch": "fix/block3-eureka-registration",
+      "sha": "ead088dbd51394d05b412c5a6a8431fa339c883c",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
     }

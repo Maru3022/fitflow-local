@@ -1,8 +1,7 @@
 FROM maven:3.9.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY . .
-RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp \
+RUN mvn -B -ntp \
         -Dmaven.wagon.http.retryHandler.count=5 \
         -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
         clean package -DskipTests && \

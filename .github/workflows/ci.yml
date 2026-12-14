@@ -361,6 +361,9 @@ jobs:
           jq -e '(.services["api-gateway"].environment | has("TRAINING_SERVICE_URI") | not)
             and (.services["api-gateway"].environment | has("TRAINS_SERVICE_URI") | not)' \
             "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '.services["recommendation-service"].environment
+            | has("INTERNAL_GATEWAY_SECRET")' \
+            "$RUNNER_TEMP/eureka-e2e-compose.json"
           if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
             echo "The unique E2E network already exists; refusing to reuse it." >&2
             exit 1
@@ -415,7 +418,7 @@ jobs:
 
           "${compose[@]}" up -d --wait --wait-timeout 300 postgres redis kafka elasticsearch eureka-server jaeger otel-collector
           "${compose[@]}" up -d --wait --wait-timeout 300 training-service trains-service recommendation-service
-          "${compose[@]}" up -d --wait --wait-timeout 180 api-gateway
+          "${compose[@]}" up -d --wait --wait-timeout 180 api-gateway frontend
 
           registry_url=http://127.0.0.1:18761/eureka/apps
           registry_has_up_instance() {
@@ -518,6 +521,7 @@ jobs:
           echo "::add-mask::$jwt"
           export E2E_JWT_TOKEN="$jwt"
           bash ./scripts/verify-observability-runtime.sh
+          bash ./scripts/verify-integrated-runtime.sh
 
           wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
