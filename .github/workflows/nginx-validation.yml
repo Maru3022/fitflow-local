@@ -1,0 +1,26 @@
+name: Nginx validation
+on:
+  pull_request:
+    branches: [main, fix/nginx-hardening-and-validation]
+  push:
+    branches: [fix/nginx-hardening-and-validation]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nginx-validation:
+    name: Nginx config and proxy integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Validate Compose model
+        run: docker compose -f compose.yaml config --quiet
+      - name: Validate Nginx syntax and HTTP behavior
+        shell: bash
+        run: bash ./scripts/test-nginx.sh
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+      - name: Run bounded Nginx load test
+        run: k6 run load/nginx-k6.js
