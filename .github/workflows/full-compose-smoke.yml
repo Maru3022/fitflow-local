@@ -128,14 +128,35 @@ jobs:
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml config --quiet
 
-      - name: Build and start all 16 services sequentially
+      - name: Build all 16 service images sequentially with bounded retry
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+              -f compose.yaml -f compose.runtime-limits.yaml build --progress plain
+            build_status=$?
+            set -e
+            if [ "$build_status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit "$build_status"
+            fi
+            echo "Compose image build attempt $attempt failed; retrying after a short backoff." >&2
+            sleep "$((attempt * 20))"
+          done
+
+      - name: Start the prebuilt stack and wait for all services
         working-directory: fitflow-local
         shell: bash
         run: |
           set -Eeuo pipefail
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml \
-            up --detach --build --wait --wait-timeout 900
+            up --no-build --detach --wait --wait-timeout 900
 
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
