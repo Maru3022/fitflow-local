@@ -1,0 +1,202 @@
+name: Full Compose smoke
+
+on:
+  push:
+    branches: [fix/full-compose-smoke-resource-budget]
+  pull_request:
+    branches: [feat/block5-product-e2e-security]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-compose:
+    name: Build and smoke-test all 16 Compose services
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      E2E_PROJECT_NAME: fitflow-full-${{ github.run_id }}-${{ github.run_attempt }}
+      APP_BIND_ADDRESS: 127.0.0.1
+      APP_PORT: "5173"
+      OPENAI_API_KEY: local-disabled
+    steps:
+      - name: Checkout FitFlow Compose and smoke scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/fitflow-local
+          ref: 04c3317fd9699360105ea38147785b73bd517e67
+          path: fitflow-local
+          persist-credentials: false
+
+      - name: Checkout pinned Eureka Server
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Eureka-server
+          ref: 5c661d2a99a0f7b5fec103cb510582417689380d
+          path: Eureka-server
+          persist-credentials: false
+
+      - name: Checkout pinned API Gateway
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/API_Gateway
+          ref: 1baa130ab7c22a27bc78a0eb05ea679b5e19ff61
+          path: API_Gateway
+          persist-credentials: false
+
+      - name: Checkout Training-Service with repaired Boot 4 runtime
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Servive
+          ref: ea3c27eddf3b61f60916e4ad2156be5f8efbdfdf
+          path: Training-Servive
+          persist-credentials: false
+
+      - name: Checkout pinned Trains-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Trains-Service
+          ref: c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c
+          path: Trains-Service
+          persist-credentials: false
+
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: aee93a94dd097e502277324e01f9752a0d1cc97e
+          path: Training-Nutrition
+          persist-credentials: false
+
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ecc9d6220181c5bf28e25782dc345dd00232a293
+          path: Training_Notification
+          persist-credentials: false
+
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: 8e79c38a55d7e900b67e1459d166f9859c66d4d3
+          path: Saga-Orchestrator
+          persist-credentials: false
+
+      - name: Checkout Recommendation-Service runtime pin
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: 6a325f3472131a5cdc5b5f45517a520d59799974
+          path: Recommendation-Service
+          persist-credentials: false
+
+      - name: Read-only runner capacity preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          available_kib="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
+          docker_mem="$(docker info --format '{{.MemTotal}}')"
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          disk_kib="$(df -Pk "$docker_root" | awk 'NR == 2 {print $4}')"
+          map_count="$(sysctl -n vm.max_map_count)"
+          printf 'HostMemAvailableKiB=%s DockerMemoryBytes=%s DockerRoot=%s DockerDiskAvailableKiB=%s vm.max_map_count=%s\n' \
+            "$available_kib" "$docker_mem" "$docker_root" "$disk_kib" "$map_count"
+          if [ "$available_kib" -lt $((12 * 1024 * 1024)) ] \
+            || [ "$docker_mem" -lt $((12 * 1024 * 1024 * 1024)) ] \
+            || [ "$disk_kib" -lt $((20 * 1024 * 1024)) ] \
+            || [ "$map_count" -lt 262144 ]; then
+            echo "Runner capacity is below the safe preflight; no image builds or containers will start." >&2
+            exit 1
+          fi
+
+      - name: Generate masked ephemeral runtime credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Validate the complete Compose model
+        working-directory: fitflow-local
+        run: |
+          docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml config --quiet
+
+      - name: Build and start all 16 services sequentially
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml \
+            up --detach --build --wait --wait-timeout 900
+
+          docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
+            | jq -s -e '
+                length == 16
+                and all(.[]; .State == "running")
+                and all(.[]; (.Health == "" or .Health == "healthy"))
+              ' >/dev/null
+
+      - name: Run full application smoke test
+        working-directory: fitflow-local
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./smoke-test.ps1
+
+      - name: Capture sanitized Compose diagnostics
+        if: failure()
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set +e
+          docker compose --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml ps --all \
+            > "$RUNNER_TEMP/fitflow-compose-ps.txt" 2>&1
+          docker compose --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml logs --no-color --tail 150 \
+            > "$RUNNER_TEMP/fitflow-compose-logs.txt" 2>&1
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          for filename in ("fitflow-compose-ps.txt", "fitflow-compose-logs.txt"):
+              path = Path(os.environ["RUNNER_TEMP"]) / filename
+              if path.exists():
+                  content = path.read_text(errors="replace")
+                  for key in ("JWT_SECRET", "INTERNAL_GATEWAY_SECRET"):
+                      value = os.environ.get(key)
+                      if value:
+                          content = content.replace(value, "<redacted>")
+                  path.write_text(content)
+          PY
+
+      - name: Upload sanitized Compose diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-full-compose-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/fitflow-compose-ps.txt
+            ${{ runner.temp }}/fitflow-compose-logs.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Tear down only this isolated Compose project
+        if: always()
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set +e
+          docker compose --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml \
+            down --remove-orphans --volumes --timeout 10
+          exit 0
