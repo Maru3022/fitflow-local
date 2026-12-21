@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Recommendation-Service
-          ref: f8d30f2cf55654f3a4578a9c803e3bdeabe14cfc
+          ref: 7c513d777e44e52489dfac9a59b317e5f4cb1d66
           path: Recommendation-Service
           persist-credentials: false
 
