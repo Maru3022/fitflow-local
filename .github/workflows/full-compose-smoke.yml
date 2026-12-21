@@ -160,8 +160,10 @@ jobs:
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
             | jq -s -e '
                 length == 17
-                and all(.[]; .State == "running")
-                and all(.[]; (.Health == "" or .Health == "healthy"))
+                and all(.[]; if .Service == "media-volume-init"
+                  then .State == "exited" and .ExitCode == 0
+                  else .State == "running" and (.Health == "" or .Health == "healthy")
+                  end)
               ' >/dev/null
 
       - name: Run full application smoke test
