@@ -15,11 +15,12 @@ if (Test-Path -LiteralPath $envFile) {
 if ($env:APP_PORT) { $appPort = $env:APP_PORT }
 
 try {
-    $health = Invoke-RestMethod -Uri "http://$hostAddress`:8075/actuator/health" -TimeoutSec 10
+    $health = Invoke-RestMethod -Uri "http://$hostAddress`:8075/actuator/health/liveness" -TimeoutSec 10
 } catch {
-    throw 'FitFlow is not running. Run .\start.ps1 successfully before the smoke test.'
+    $reason = $_.Exception.Message
+    throw "API Gateway liveness check failed at http://$hostAddress`:8075/actuator/health/liveness. $reason"
 }
-if ($health.status -ne 'UP') { throw 'API Gateway is not healthy' }
+if ($health.status -ne 'UP') { throw "API Gateway liveness status is '$($health.status)', expected 'UP'." }
 $frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://$hostAddress`:$appPort" -TimeoutSec 10
 if ($frontend.StatusCode -ne 200) { throw 'Frontend is not available' }
 
