@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Nutrition
-          ref: 1dc02f941a6c4feea77d6895116c4e21dc197f2a
+          ref: 807b234888381cae58891dcbc6911c8152b396e7
           path: Training-Nutrition
           persist-credentials: false
 
