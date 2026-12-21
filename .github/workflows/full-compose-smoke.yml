@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Saga-Orchestrator
-          ref: 6cd2fc6f009957ab2c675485fe06d0d153e7f4e8
+          ref: 1a0cb81665b23a5ef7db8ad38e26d9b2e17ef812
           path: Saga-Orchestrator
           persist-credentials: false
 
