@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$baseUrl = 'http://localhost:8075/api/v1'
+$hostAddress = if ($env:FITFLOW_HOST) { $env:FITFLOW_HOST } else { '127.0.0.1' }
+$baseUrl = "http://$hostAddress`:8075/api/v1"
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,12 +15,12 @@ if (Test-Path -LiteralPath $envFile) {
 if ($env:APP_PORT) { $appPort = $env:APP_PORT }
 
 try {
-    $health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
+    $health = Invoke-RestMethod -Uri "http://$hostAddress`:8075/actuator/health" -TimeoutSec 10
 } catch {
     throw 'FitFlow is not running. Run .\start.ps1 successfully before the smoke test.'
 }
 if ($health.status -ne 'UP') { throw 'API Gateway is not healthy' }
-$frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" -TimeoutSec 10
+$frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://$hostAddress`:$appPort" -TimeoutSec 10
 if ($frontend.StatusCode -ne 200) { throw 'Frontend is not available' }
 
 function Invoke-FitFlowJson {
@@ -57,7 +58,7 @@ $mailDeadline = (Get-Date).AddSeconds(90)
 $notification = $null
 do {
     try {
-        $mailbox = Invoke-RestMethod -Uri 'http://localhost:8025/api/v1/messages?limit=100' -TimeoutSec 5
+        $mailbox = Invoke-RestMethod -Uri "http://$hostAddress`:8025/api/v1/messages?limit=100" -TimeoutSec 5
         $notification = $mailbox.messages |
             Where-Object {
                 $recipientAddresses = @($_.To | ForEach-Object { $_.Address })
