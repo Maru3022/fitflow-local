@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/API_Gateway
-          ref: 1baa130ab7c22a27bc78a0eb05ea679b5e19ff61
+          ref: 8ff6601b1145d7058460390087c016e7f9c24c20
           path: API_Gateway
           persist-credentials: false
 
@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Servive
-          ref: ea3c27eddf3b61f60916e4ad2156be5f8efbdfdf
+          ref: 665bf458404289ca23605e3ee58f24a5e073852b
           path: Training-Servive
           persist-credentials: false
 
@@ -55,7 +55,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Trains-Service
-          ref: c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c
+          ref: 7bb44ceb6eb0070afad23719f1b3f9bac3f38d77
           path: Trains-Service
           persist-credentials: false
 
@@ -63,7 +63,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Nutrition
-          ref: aee93a94dd097e502277324e01f9752a0d1cc97e
+          ref: 6d0719bc9fb2798f5017b63a60e66db8f2dc8721
           path: Training-Nutrition
           persist-credentials: false
 
@@ -71,7 +71,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training_Notification
-          ref: ecc9d6220181c5bf28e25782dc345dd00232a293
+          ref: 332bd53cbe9e58f65c92662327a5804bdf83e335
           path: Training_Notification
           persist-credentials: false
 
@@ -79,7 +79,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Saga-Orchestrator
-          ref: 8e79c38a55d7e900b67e1459d166f9859c66d4d3
+          ref: 6cd2fc6f009957ab2c675485fe06d0d153e7f4e8
           path: Saga-Orchestrator
           persist-credentials: false
 
@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Recommendation-Service
-          ref: 6a325f3472131a5cdc5b5f45517a520d59799974
+          ref: f8d30f2cf55654f3a4578a9c803e3bdeabe14cfc
           path: Recommendation-Service
           persist-credentials: false
 
