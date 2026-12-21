@@ -51,11 +51,35 @@ $auth = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/auth/register" -Body @{
 }
 $headers = @{ Authorization = "Bearer $($auth.accessToken)" }
 
-Write-Host '2/7 Profile'
+Write-Host '2/8 Saga notification delivery'
+$targetEmail = "smoke_$suffix@example.com"
+$mailDeadline = (Get-Date).AddSeconds(90)
+$notification = $null
+do {
+    try {
+        $mailbox = Invoke-RestMethod -Uri 'http://localhost:8025/api/v1/messages?limit=100' -TimeoutSec 5
+        $notification = $mailbox.messages |
+            Where-Object {
+                $recipientAddresses = @($_.To | ForEach-Object { $_.Address })
+                $recipientAddresses -contains $targetEmail
+            } |
+            Select-Object -First 1
+    } catch {
+        $notification = $null
+    }
+
+    if (-not $notification) { Start-Sleep -Seconds 2 }
+} while (-not $notification -and (Get-Date) -lt $mailDeadline)
+
+if (-not $notification) {
+    throw "Saga notification was not delivered to Mailpit for $targetEmail"
+}
+
+Write-Host '3/8 Profile'
 $me = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/users/me" -Headers $headers
 if ($me.id -ne $auth.user.id) { throw 'Profile identity does not match JWT identity' }
 
-Write-Host '3/7 Training'
+Write-Host '4/8 Training'
 $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers $headers -Body @{
     training_date = (Get-Date).ToString('yyyy-MM-dd')
     training_name = 'Smoke Test Workout'
@@ -63,11 +87,11 @@ $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers
     sets = @()
 }
 
-Write-Host '4/7 Recommendations'
+Write-Host '5/8 Recommendations'
 $null = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/tips" -Headers $headers
 $advice = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/advice" -Headers $headers
 
-Write-Host '5/7 Nutrition'
+Write-Host '6/8 Nutrition'
 $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $headers -Body @{
     foodName = 'Smoke Test Meal'
     calories = 420
@@ -79,7 +103,7 @@ $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $head
 $meals = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/meal-logs" -Headers $headers
 if (-not ($meals | Where-Object { $_.id -eq $meal.id })) { throw 'Meal log was not persisted' }
 
-Write-Host '6/7 Community post'
+Write-Host '7/8 Community post'
 $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers -Body @{
     authorDisplayName = $me.fullName
     text = 'FitFlow integration smoke post'
@@ -89,7 +113,7 @@ $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers 
     visibility = 'PUBLIC'
 }
 
-Write-Host '7/7 Personalized feed'
+Write-Host '8/8 Personalized feed'
 $feed = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/feed/personalized?page=0&size=20" -Headers $headers
 
 [pscustomobject]@{
