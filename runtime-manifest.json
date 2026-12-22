@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "security/upgrade-vulnerable-dependencies",
-      "sha": "2c64b42f12674fb5b2f8c6af86f2a566a77e286d",
+      "sha": "2ca1b9ab44473f2d516af7fad08ca4f6e3e4fa4a",
       "springBoot": "4.1.3",
       "springCloud": "2025.1.5",
       "springAi": "2.0.3",
@@ -80,7 +80,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "security/fix-transitive-vulnerabilities",
-      "sha": "e5413179e311c5a1ed3babb4b62bcb34f0313c8a",
+      "sha": "c106999600dcd4c207ee9cf24f3caee1ad3c5b04",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -94,7 +94,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "security/disable-service-account-token",
-      "sha": "6dfe37dc8c1e63c6f345aeafccc7ad081fc2ff11",
+      "sha": "1c4d0a6e7428ab577ca5ed4d76a63fa1bf7db0d1",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -108,7 +108,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/auth-logout-refresh-rotation",
-      "sha": "bb1f35774c20ce38fcd5936f0d5e7bcd70f07763",
+      "sha": "376d9cb19b46428bf6bffea376518dfaa13948c7",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -122,7 +122,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "security/k8s-readonly-runtime",
-      "sha": "84b5754af608697e9f4bbf7a831d0148707d1d2f",
+      "sha": "aa77b5f0131e34027ad52b65b4c6dc5df6c3e568",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -135,8 +135,8 @@
     {
       "service": "training-nutrition",
       "repository": "https://github.com/Maru3022/Training-Nutrition",
-      "branch": "security/patch-spring-jackson",
-      "sha": "5b80c418f5500234a70dc979e52f88088b563e55",
+      "branch": "security/k8s-pod-hardening",
+      "sha": "11033cdb1d8c68bdf1867222e6b6f37b92694222",
       "contextVariable": "FITFLOW_NUTRITION_CONTEXT",
       "contextDirectory": "integration/training-nutrition",
       "dockerfile": "Dockerfile",
@@ -148,8 +148,8 @@
     {
       "service": "training-notification",
       "repository": "https://github.com/Maru3022/Training_Notification",
-      "branch": "security/patch-lz4-20261209",
-      "sha": "435c764dd00f61cc71d05635cb6e56f2c8634c54",
+      "branch": "fix/full-compose-notification-event-compat",
+      "sha": "8266a0d65e5ee6af849a445187cc2d924184ff39",
       "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
       "contextDirectory": "integration/training-notification",
       "dockerfile": "dockerfile",
@@ -161,8 +161,8 @@
     {
       "service": "saga-orchestrator",
       "repository": "https://github.com/Maru3022/Saga-Orchestrator",
-      "branch": "security/patch-spring-jackson",
-      "sha": "c04f42b21ddd2c0063d3bbdc6c34077bd1d7a6f9",
+      "branch": "fix/full-compose-user-created-event",
+      "sha": "85625d1430e80888025bc3e0cce50cf0e9c366e0",
       "contextVariable": "FITFLOW_SAGA_CONTEXT",
       "contextDirectory": "integration/saga-orchestrator",
       "dockerfile": "Dockerfile",
@@ -196,7 +196,7 @@
     },
     {
       "service": "otel-collector",
-      "image": "otel/opentelemetry-collector-contrib:0.166.0"
+      "image": "otel/opentelemetry-collector-contrib:0.167.0"
     },
     {
       "service": "loki",
