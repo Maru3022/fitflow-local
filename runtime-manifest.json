@@ -196,7 +196,9 @@
     },
     {
       "service": "otel-collector",
-      "image": "otel/opentelemetry-collector-contrib:0.167.0"
+      "image": "fitflow-otel-collector:0.167.0",
+      "buildContext": "FitFlow repository root",
+      "dockerfile": "OTelCollector.Dockerfile"
     },
     {
       "service": "loki",
