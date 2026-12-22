@@ -107,7 +107,10 @@ services:
     mem_limit: 512m
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.167.0
+    image: fitflow-otel-collector:0.167.0
+    build:
+      context: .
+      dockerfile: OTelCollector.Dockerfile
     command: ["--config=/etc/otelcol-contrib/config.yaml"]
     volumes:
       - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
