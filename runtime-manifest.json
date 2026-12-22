@@ -148,8 +148,8 @@
     {
       "service": "training-notification",
       "repository": "https://github.com/Maru3022/Training_Notification",
-      "branch": "fix/full-compose-notification-event-compat",
-      "sha": "8266a0d65e5ee6af849a445187cc2d924184ff39",
+      "branch": "security/fitflow-runtime-cve-patch-20261222",
+      "sha": "3ec20aae79cfb4423ebf946791481ef2666fa6e6",
       "contextVariable": "FITFLOW_NOTIFICATION_CONTEXT",
       "contextDirectory": "integration/training-notification",
       "dockerfile": "dockerfile",
@@ -161,8 +161,8 @@
     {
       "service": "saga-orchestrator",
       "repository": "https://github.com/Maru3022/Saga-Orchestrator",
-      "branch": "fix/full-compose-user-created-event",
-      "sha": "85625d1430e80888025bc3e0cce50cf0e9c366e0",
+      "branch": "security/fitflow-runtime-cve-patch-20261222",
+      "sha": "85c2d0af9d9b33fb33a397ec93c6ec6d5929ede7",
       "contextVariable": "FITFLOW_SAGA_CONTEXT",
       "contextDirectory": "integration/saga-orchestrator",
       "dockerfile": "Dockerfile",
