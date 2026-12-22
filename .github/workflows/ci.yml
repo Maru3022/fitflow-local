@@ -652,7 +652,8 @@ jobs:
 
           "${compose[@]}" up -d --wait --wait-timeout 300 postgres redis kafka elasticsearch eureka-server jaeger otel-collector
           "${compose[@]}" up -d --wait --wait-timeout 300 training-service trains-service recommendation-service
-          "${compose[@]}" up -d --wait --wait-timeout 180 api-gateway frontend
+          # Allow the gateway healthcheck its full 90s start period plus 40 x 5s retries.
+          "${compose[@]}" up -d --wait --wait-timeout 300 api-gateway frontend
 
           registry_url=http://127.0.0.1:18761/eureka/apps
           registry_has_up_instance() {
@@ -803,7 +804,8 @@ jobs:
             exit 1
           }
 
-          "${compose[@]}" up -d --wait --wait-timeout 180 training-service
+          # Keep the same full healthcheck budget when recovering the killed service.
+          "${compose[@]}" up -d --wait --wait-timeout 300 training-service
           wait_for_up_instance TRAINING-SERVICE
           wait_for_up_route /api/v1/exercises
       - name: Cleanup isolated Eureka E2E containers
