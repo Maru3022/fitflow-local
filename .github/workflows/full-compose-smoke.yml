@@ -3,6 +3,8 @@ name: Full Compose smoke
 on:
   pull_request:
     branches: [feat/block5-product-e2e-security]
+  push:
+    branches: [fix/full-compose-smoke-resource-budget]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +33,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Eureka-server
-          ref: 5c661d2a99a0f7b5fec103cb510582417689380d
+          ref: c106999600dcd4c207ee9cf24f3caee1ad3c5b04
           path: Eureka-server
           persist-credentials: false
 
@@ -39,7 +41,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/API_Gateway
-          ref: 8ff6601b1145d7058460390087c016e7f9c24c20
+          ref: 1c4d0a6e7428ab577ca5ed4d76a63fa1bf7db0d1
           path: API_Gateway
           persist-credentials: false
 
@@ -47,7 +49,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Servive
-          ref: 665bf458404289ca23605e3ee58f24a5e073852b
+          ref: 376d9cb19b46428bf6bffea376518dfaa13948c7
           path: Training-Servive
           persist-credentials: false
 
@@ -55,7 +57,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Trains-Service
-          ref: 7bb44ceb6eb0070afad23719f1b3f9bac3f38d77
+          ref: 6a27c661eff195a0d0ddf6114651534b7efd1d52
           path: Trains-Service
           persist-credentials: false
 
@@ -63,7 +65,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Nutrition
-          ref: 807b234888381cae58891dcbc6911c8152b396e7
+          ref: 11033cdb1d8c68bdf1867222e6b6f37b92694222
           path: Training-Nutrition
           persist-credentials: false
 
@@ -71,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training_Notification
-          ref: 8a151241686c347cd137083abaf0f932015fe68a
+          ref: 3ec20aae79cfb4423ebf946791481ef2666fa6e6
           path: Training_Notification
           persist-credentials: false
 
@@ -79,7 +81,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Saga-Orchestrator
-          ref: 2fd161d2c2a30a8ceb9d69f5b8ec5afa7a2c48e8
+          ref: 85c2d0af9d9b33fb33a397ec93c6ec6d5929ede7
           path: Saga-Orchestrator
           persist-credentials: false
 
@@ -87,7 +89,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Recommendation-Service
-          ref: 7fde1fe2c5faa901ba854fd352f3843528577bdf
+          ref: 2ca1b9ab44473f2d516af7fad08ca4f6e3e4fa4a
           path: Recommendation-Service
           persist-credentials: false
 
