@@ -116,7 +116,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/training_db
       SPRING_DATASOURCE_USERNAME: fitflow
       SPRING_DATASOURCE_PASSWORD: ${E2E_POSTGRES_PASSWORD:?E2E_POSTGRES_PASSWORD is required}
-      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_FLYWAY_ENABLED: "true"
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
@@ -267,7 +267,7 @@ services:
       otel-collector:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8075/actuator/health/liveness"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8081/actuator/health/liveness"]
       interval: 5s
       timeout: 5s
       retries: 40
