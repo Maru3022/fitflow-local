@@ -164,8 +164,8 @@ echo "Training-Service restart recovery completed"
 
 circuit_state_value() {
   local state=$1
-  curl --fail --silent --show-error \
-    "http://127.0.0.1:18075/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
+  "${compose[@]}" exec -T api-gateway wget -q -O - \
+    "http://127.0.0.1:8081/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
     jq -er '[.measurements[]?.value] | add // 0'
 }
 
