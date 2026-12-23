@@ -199,7 +199,7 @@
         "start_period": "90s",
         "test": [
           "CMD-SHELL",
-          "wget -q -O /dev/null http://localhost:8075/actuator/health/liveness"
+          "wget -q -O /dev/null http://localhost:8081/actuator/health/liveness"
         ]
       }
     },
@@ -384,7 +384,8 @@
         "SERVER_PORT": "8086",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH": "false",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "INTERNAL_GATEWAY_SECRET": "${INTERNAL_GATEWAY_SECRET:?Set INTERNAL_GATEWAY_SECRET in .env or run start.ps1}"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
