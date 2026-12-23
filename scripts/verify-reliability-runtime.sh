@@ -164,9 +164,23 @@ echo "Training-Service restart recovery completed"
 
 circuit_state_value() {
   local state=$1
-  curl --fail --silent --show-error \
-    "http://127.0.0.1:18075/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
-    jq -er '[.measurements[]?.value] | add // 0'
+  # The Gateway management server listens on 8081 inside its container.
+  # Only /actuator/prometheus is intentionally exposed; scrape it locally
+  # instead of querying /actuator/metrics through the public Gateway port.
+  "${compose[@]}" exec -T api-gateway wget -q -O - \
+    http://127.0.0.1:8081/actuator/prometheus |
+    awk -v expected_state="$state" '
+      /^resilience4j_circuitbreaker_state\\{/ &&
+      /name="trainsCircuitBreaker"/ &&
+      index($0, "state=\"" expected_state "\"") {
+        value = $NF
+        found = 1
+      }
+      END {
+        if (found) print value
+        else print 0
+      }
+    '
 }
 
 wait_for_circuit_state() {
