@@ -139,6 +139,7 @@ import json
 import os
 import sys
 import time
+import uuid
 
 def encode(value):
     return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
