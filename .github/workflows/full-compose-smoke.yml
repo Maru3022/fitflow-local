@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training_Notification
-          ref: baa873a180de541ca6994440f3ca6a50f92c1715
+          ref: 130eb52d52a1c0b62abb11b75f453a1490b22f23
           path: Training_Notification
           persist-credentials: false
 
