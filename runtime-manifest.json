@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "feat/auth-logout-refresh-rotation",
-      "sha": "376d9cb19b46428bf6bffea376518dfaa13948c7",
+      "sha": "09cf5a9dc0e8df09042e19dd2bb27683eff4b271",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
