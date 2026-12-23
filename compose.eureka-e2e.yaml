@@ -171,6 +171,10 @@ services:
       OPENAI_API_KEY: ${E2E_OPENAI_API_KEY:?E2E_OPENAI_API_KEY is required}
       FITFLOW_MEDIA_STORAGE: /tmp/fitflow-smoke-uploads
       INTERNAL_GATEWAY_SECRET: ${E2E_INTERNAL_GATEWAY_SECRET:?E2E_INTERNAL_GATEWAY_SECRET is required}
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
+      MANAGEMENT_TRACING_PROPAGATION_TYPE: W3C
+      MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
@@ -280,12 +284,12 @@ services:
       context: ./integration/recommendation-service/frontend
       dockerfile: Dockerfile
     ports:
-      - 127.0.0.1:18080:80
+      - 127.0.0.1:18080:8080
     depends_on:
       api-gateway:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/"]
       interval: 5s
       timeout: 5s
       retries: 30
