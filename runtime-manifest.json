@@ -88,7 +88,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "security/disable-service-account-token",
-      "sha": "3cc64c06318faa7d4c7fffa108986751e4f11e0c",
+      "sha": "60131a60416b41b9de1400e0c15dee010cf4f734",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
