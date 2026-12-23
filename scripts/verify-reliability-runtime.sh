@@ -170,7 +170,7 @@ circuit_state_value() {
   "${compose[@]}" exec -T api-gateway wget -q -O - \
     http://127.0.0.1:8081/actuator/prometheus |
     awk -v expected_state="$state" '
-      /^resilience4j_circuitbreaker_state\\{/ &&
+      index($0, "resilience4j_circuitbreaker_state{") == 1 &&
       /name="trainsCircuitBreaker"/ &&
       index($0, "state=\"" expected_state "\"") {
         value = $NF
