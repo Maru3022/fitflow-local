@@ -14,11 +14,19 @@ if (Test-Path -LiteralPath $envFile) {
 }
 if ($env:APP_PORT) { $appPort = $env:APP_PORT }
 
+$composeArgs = @()
+if ($env:E2E_PROJECT_NAME) {
+    $composeArgs += @('--project-name', $env:E2E_PROJECT_NAME)
+}
+
+$healthJson = & docker compose @composeArgs exec -T api-gateway wget -q -O - 'http://localhost:8081/actuator/health/liveness'
+if ($LASTEXITCODE -ne 0) {
+    throw 'API Gateway liveness check failed inside api-gateway on management port 8081.'
+}
 try {
-    $health = Invoke-RestMethod -Uri "http://$hostAddress`:8075/actuator/health/liveness" -TimeoutSec 10
+    $health = $healthJson | ConvertFrom-Json -ErrorAction Stop
 } catch {
-    $reason = $_.Exception.Message
-    throw "API Gateway liveness check failed at http://$hostAddress`:8075/actuator/health/liveness. $reason"
+    throw "API Gateway returned an invalid liveness response: $($_.Exception.Message)"
 }
 if ($health.status -ne 'UP') { throw "API Gateway liveness status is '$($health.status)', expected 'UP'." }
 $frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://$hostAddress`:$appPort" -TimeoutSec 10
