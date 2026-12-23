@@ -49,7 +49,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training-Servive
-          ref: 376d9cb19b46428bf6bffea376518dfaa13948c7
+          ref: 09cf5a9dc0e8df09042e19dd2bb27683eff4b271
           path: Training-Servive
           persist-credentials: false
 
@@ -73,7 +73,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
           repository: Maru3022/Training_Notification
-          ref: 3ec20aae79cfb4423ebf946791481ef2666fa6e6
+          ref: 4a677fac56b6752cf1063aaf0fb210f3337c38f2
           path: Training_Notification
           persist-credentials: false
 
