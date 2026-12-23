@@ -167,14 +167,14 @@ circuit_state_value() {
   "${compose[@]}" exec -T api-gateway wget -q -O - \
     "http://127.0.0.1:8081/actuator/prometheus" |
     awk -v breaker="trainsCircuitBreaker" -v state="$state" '
-      /^resilience4j_circuitbreaker_state\\{/ &&
-        index($0, "name=\"" breaker "\"") &&
-        index($0, "state=\"" state "\"") {
+      index($0, "resilience4j_circuitbreaker_state{") == 1 &&
+        index($0, sprintf("name=%c%s%c", 34, breaker, 34)) &&
+        index($0, sprintf("state=%c%s%c", 34, state, 34)) {
           total += $NF
           found = 1
         }
       END {
-        if (found) printf "%.0f\\n", total
+        if (found) print total
         else print "0"
       }
     '
