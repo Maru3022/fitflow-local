@@ -164,9 +164,20 @@ echo "Training-Service restart recovery completed"
 
 circuit_state_value() {
   local state=$1
-  curl --fail --silent --show-error \
-    "http://127.0.0.1:18075/actuator/metrics/resilience4j.circuitbreaker.state?tag=name:trainsCircuitBreaker&tag=state:$state" |
-    jq -er '[.measurements[]?.value] | add // 0'
+  "${compose[@]}" exec -T api-gateway wget -q -O - \
+    "http://127.0.0.1:8081/actuator/prometheus" |
+    awk -v breaker="trainsCircuitBreaker" -v state="$state" '
+      index($0, "resilience4j_circuitbreaker_state{") == 1 &&
+        index($0, sprintf("name=%c%s%c", 34, breaker, 34)) &&
+        index($0, sprintf("state=%c%s%c", 34, state, 34)) {
+          total += $NF
+          found = 1
+        }
+      END {
+        if (found) print total
+        else print "0"
+      }
+    '
 }
 
 wait_for_circuit_state() {

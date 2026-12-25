@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/block4-kafka-reliability",
-      "sha": "6a325f3472131a5cdc5b5f45517a520d59799974",
+      "branch": "security/upgrade-vulnerable-dependencies",
+      "sha": "2ca1b9ab44473f2d516af7fad08ca4f6e3e4fa4a",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service runtime, Kafka consumer reliability, Redis outage fallback, and observability configuration"
     }
@@ -73,8 +73,8 @@
     {
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
-      "branch": "feat/boot4-eureka-compatible",
-      "sha": "5c661d2a99a0f7b5fec103cb510582417689380d",
+      "branch": "security/fix-transitive-vulnerabilities",
+      "sha": "c106999600dcd4c207ee9cf24f3caee1ad3c5b04",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-boot4-discovery-pr2",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -87,8 +87,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "fix/block4-gateway-transient-retry",
-      "sha": "1baa130ab7c22a27bc78a0eb05ea679b5e19ff61",
+      "branch": "security/disable-service-account-token",
+      "sha": "60131a60416b41b9de1400e0c15dee010cf4f734",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API-Gateway-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -101,8 +101,8 @@
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "feat/training-boot4-eureka-discovery",
-      "sha": "1df10c942f5e90ccb5f14c5dce12eac9092abc22",
+      "branch": "feat/auth-logout-refresh-rotation",
+      "sha": "09cf5a9dc0e8df09042e19dd2bb27683eff4b271",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -115,8 +115,8 @@
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "feat/trains-boot4-eureka-discovery",
-      "sha": "c97a559ba573632d5a2dc8e75fa64ed2bcfd4c6c",
+      "branch": "security/k8s-readonly-runtime",
+      "sha": "6a27c661eff195a0d0ddf6114651534b7efd1d52",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-boot4-discovery",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -151,7 +151,7 @@
     },
     {
       "service": "otel-collector",
-      "image": "otel/opentelemetry-collector-contrib:0.166.0"
+      "image": "otel/opentelemetry-collector-contrib:0.167.0"
     },
     {
       "service": "loki",
