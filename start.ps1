@@ -68,13 +68,10 @@ if ($dockerInfoExitCode -ne 0) {
     throw 'Docker Desktop is installed but its engine is unavailable. Start Docker Desktop and try again.'
 }
 
-# A cold build downloads dependencies for nine images. Keeping this bounded avoids
-# exhausting slow links, VPN/proxy connection pools, and Docker Desktop memory.
-if (-not $env:COMPOSE_PARALLEL_LIMIT) {
-    $env:COMPOSE_PARALLEL_LIMIT = '2'
-}
-
-docker compose -f compose.yaml up --build --wait --wait-timeout 480
+# Build one image at a time and cap each service to a runtime memory budget.
+# The overlay leaves service definitions, ports, and persistent volume names unchanged.
+$env:COMPOSE_PARALLEL_LIMIT = '1'
+docker compose --parallel 1 -f compose.yaml -f compose.runtime-limits.yaml up --build --wait --wait-timeout 600
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start FitFlow.' }
 
 $health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
@@ -88,5 +85,5 @@ $frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" 
 if ($frontend.StatusCode -ne 200) { throw 'The frontend is not available after Compose startup.' }
 
 Write-Host "FitFlow is ready: http://localhost:$appPort" -ForegroundColor Green
-Write-Host 'Mail: http://localhost:8025 | Traces: http://localhost:9411'
+Write-Host 'Mail: http://localhost:8025 | Traces: http://localhost:16686'
 
