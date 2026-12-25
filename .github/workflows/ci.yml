@@ -22,7 +22,12 @@ jobs:
         env:
           INTERNAL_GATEWAY_SECRET: ci-placeholder-at-least-32-bytes
           JWT_SECRET: ci-placeholder-at-least-32-bytes
+          TEMPORAL_DB_PASSWORD: ci-placeholder-temporal-password
         run: docker compose -f compose.yaml config --quiet
+      - name: Validate Temporal Compose overlay
+        env:
+          TEMPORAL_DB_PASSWORD: ci-placeholder-temporal-password
+        run: docker compose -f compose.temporal.yml config --quiet
       - name: Parse PowerShell scripts
         shell: pwsh
         run: |
