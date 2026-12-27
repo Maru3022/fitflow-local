@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, security/fitflow-runtime-clean]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -326,6 +326,13 @@ jobs:
           jq -e '.services["recommendation-service"].environment
             | has("INTERNAL_GATEWAY_SECRET")' \
             "$RUNNER_TEMP/eureka-e2e-compose.json"
+          gateway_management_port="$(jq -er '.services["api-gateway"].environment.MANAGEMENT_SERVER_PORT' "$RUNNER_TEMP/eureka-e2e-compose.json")"
+          prometheus_gateway_target="$(awk '/job_name: api-gateway/ { in_gateway=1; next } in_gateway && /job_name:/ { exit } in_gateway && /api-gateway:/ { sub(/^[[:space:]-]*/, ""); print; exit }' integration/recommendation-service/monitoring/prometheus/prometheus.yml)"
+          test "$prometheus_gateway_target" = "api-gateway:$gateway_management_port" || {
+            echo "Prometheus Gateway target ($prometheus_gateway_target) does not match the Compose management port ($gateway_management_port)." >&2
+            exit 1
+          }
+          echo "Prometheus Gateway scrape target matches management port $gateway_management_port"
           if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
             echo "The unique E2E network already exists; refusing to reuse it." >&2
             exit 1
