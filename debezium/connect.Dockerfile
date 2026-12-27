@@ -22,6 +22,6 @@ RUN set -eux; \
     for artifact in netty-common netty-buffer netty-transport netty-resolver netty-codec netty-handler netty-codec-http netty-codec-http2 netty-resolver-dns netty-transport-native-unix-common; do \
       fetch_maven io/netty "$artifact" 4.1.137.Final; \
     done; \
-    find /kafka -type f \( -name 'kafka-clients-*.jar' -o -name 'lz4-java-*.jar' -o -name 'snappy-java-*.jar' -o -name 'netty-*.jar' \) -delete; \
+    find /kafka -type f \( -name 'kafka-clients-*.jar' -o -name 'lz4-java-*.jar' -o -name 'snappy-java-*.jar' -o -name 'netty-common-*.jar' -o -name 'netty-buffer-*.jar' -o -name 'netty-transport-*.jar' -o -name 'netty-resolver-*.jar' -o -name 'netty-codec-*.jar' -o -name 'netty-handler-*.jar' -o -name 'netty-codec-http-*.jar' -o -name 'netty-codec-http2-*.jar' -o -name 'netty-resolver-dns-*.jar' -o -name 'netty-transport-native-unix-common-*.jar' \) -delete; \
     install -m 0644 "$workdir"/*.jar /kafka/libs/; \
     rm -rf "$workdir"
