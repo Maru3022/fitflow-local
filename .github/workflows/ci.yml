@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET TEMPORAL_DB_PASSWORD POSTGRES_PASSWORD GRAFANA_ADMIN_PASSWORD TOXIPROXY_AUTH_TOKEN SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET TEMPORAL_DB_PASSWORD POSTGRES_PASSWORD DEBEZIUM_POSTGRES_APP_PASSWORD DEBEZIUM_POSTGRES_REPLICATION_PASSWORD GRAFANA_ADMIN_PASSWORD TOXIPROXY_AUTH_TOKEN SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
@@ -65,6 +65,26 @@ jobs:
         run: docker compose -f compose.yaml config --quiet
       - name: Validate Temporal Compose overlay
         run: docker compose -f compose.temporal.yml config --quiet
+      - name: Validate Debezium Compose overlay
+        run: docker compose -f compose.debezium.yml config --quiet
+      - name: Validate Debezium connector and registration script
+        shell: pwsh
+        run: |
+          $connector = Get-Content -Raw debezium/outbox-connector.json | ConvertFrom-Json
+          if ($connector.name -ne 'fitflow-outbox') { throw 'Unexpected Debezium connector name.' }
+          if ($connector.config.'connector.class' -ne 'io.debezium.connector.postgresql.PostgresConnector') { throw 'Unexpected connector class.' }
+          if ($null -ne $connector.config.PSObject.Properties['database.password']) { throw 'Connector template must not contain a database password.' }
+          foreach ($required in @('database.hostname','database.user','database.dbname','topic.prefix','publication.name','slot.name')) {
+            $property = $connector.config.PSObject.Properties[$required]
+            if ($null -eq $property -or [string]::IsNullOrWhiteSpace([string]$property.Value)) { throw "Missing connector setting: $required" }
+          }
+          [void][scriptblock]::Create((Get-Content -Raw debezium/register-outbox.ps1))
+      - name: Validate Debezium SQL password injection
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq '\getenv replication_password DEBEZIUM_POSTGRES_REPLICATION_PASSWORD' debezium/init-debezium.sql
+          grep -Fq "PASSWORD :'replication_password'" debezium/init-debezium.sql
       - name: Validate isolated local smoke Compose overlay
         env:
           SMOKE_PROJECT_NAME: fitflow-smoke-0123456789ab
@@ -235,3 +255,57 @@ jobs:
               --severity CRITICAL,HIGH \
               --exit-code 1 \
               fitflow/toxiproxy:2.13.0-go1.27.5
+
+  debezium-image-security:
+    name: Debezium runtime image security
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Build hardened PostgreSQL and Kafka images and pull Debezium Connect
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --pull --file debezium/postgres.Dockerfile --tag fitflow/debezium-postgres:16-alpine-hardened .
+          docker build --pull --file debezium/kafka-native.Dockerfile --tag fitflow/debezium-kafka-native:4.4.0-patched .
+          docker pull quay.io/debezium/connect:3.8.0.Final
+      - name: Scan PostgreSQL image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
+            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-postgres:16-alpine-hardened
+      - name: Scan Kafka image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
+            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-kafka-native:4.4.0-patched
+      - name: Scan Debezium Connect image and report HIGH/CRITICAL CVEs
+        shell: bash
+        run: |
+          set +e
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP:/output" \
+            aquasec/trivy:0.69.2 image \
+              --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 \
+              --format json --output /output/trivy-debezium-connect.json \
+              quay.io/debezium/connect:3.8.0.Final
+          status=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/trivy-debezium-connect.json" ]; then
+            jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? |
+              [.VulnerabilityID, .PkgName, .InstalledVersion,
+               (.FixedVersion // "no-fixed-version"), .Severity, $target] | @tsv' \
+              "$RUNNER_TEMP/trivy-debezium-connect.json" \
+              | sed 's/^/Debezium Connect vulnerability: /'
+          fi
+          exit "$status"
+      - name: Archive Debezium Connect Trivy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-debezium-connect-${{ github.run_id }}
+          path: ${{ runner.temp }}/trivy-debezium-connect.json
+          if-no-files-found: warn
+          retention-days: 7
