@@ -9,10 +9,10 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "feat/observability-smoke-isolation",
-      "sha": "63381fc2fad2d3150a5e8d730880fd3e2ed1cbee",
+      "branch": "main",
+      "sha": "8ffde3629596b4946dac888bcaa7b72657db8505",
       "directory": "..\\Recommendation-runtime-smoke",
-      "purpose": "Pinned Prometheus, Grafana, Loki, Promtail configuration"
+      "purpose": "Pinned Recommendation-Service application and observability configuration"
     }
   ],
   "requiredEnvironment": [
@@ -87,42 +87,44 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "tech/opentelemetry",
-      "sha": "6200b78b9164b80d5da840957f20989a1564f85e",
+      "branch": "main",
+      "sha": "d979780ae5d42e2d9b5ec3200c4e33e2acd2c854",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.14",
-      "springCloud": "2025.0.3",
+      "springBoot": "4.1.4",
+      "springCloud": "2025.1.6",
       "java": "21",
       "eurekaRole": "client"
     },
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "feat/training-otlp-tracing",
-      "sha": "165cbaaec067da5a53f2ed06ccbf863dbd2343b1",
+      "branch": "security/replace-jjwt-with-nimbus",
+      "sha": "796e654f7cb8835ed352724a397d2ff997d2c26f",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.0",
+      "springBoot": "3.5.14",
       "java": "17",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "client",
+      "springCloud": "2025.0.3"
     },
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "feat/trains-otlp-tracing",
-      "sha": "98054815a5cbe7150a13b8edde0241304c38ee37",
+      "branch": "main",
+      "sha": "59f674d146625d8ae9c3007a7743e30455b1c899",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.4.2",
+      "springBoot": "4.1.4",
       "java": "21",
-      "eurekaRole": "client-not-declared"
+      "eurekaRole": "client",
+      "springCloud": "2025.1.5"
     }
   ],
   "fixedImages": [
@@ -149,7 +151,7 @@
     },
     {
       "service": "otel-collector",
-      "image": "otel/opentelemetry-collector-contrib:0.166.0"
+      "image": "fitflow/otel-collector:0.166.0-patched"
     },
     {
       "service": "loki",
@@ -220,11 +222,11 @@
     }
   ],
   "compatibility": {
-    "status": "not-live-verified",
+    "status": "pending-live-verification",
     "notes": [
-      "The pinned Eureka server and Gateway client use different Spring Boot / Spring Cloud release trains. They are separate applications communicating over the Eureka HTTP API, but cross-release-train interoperability has not been demonstrated.",
-      "Training-Service and Trains-Service POMs at the pinned SHAs do not declare a Spring Cloud Eureka client dependency. Their Compose EUREKA_* settings alone do not establish client registration; registration must not be expected until the dependency is present and verified.",
-      "The three gateway/training/trains builds use Java-compatible JRE 21 runtime images; Training-Service targets Java 17 and the others target Java 21."
+      "The pinned Eureka server and Gateway use different Spring Boot / Spring Cloud patch trains but communicate through the Eureka HTTP API; the runtime E2E workflow verifies client registration and gateway discovery.",
+      "Training-Service and Trains-Service now include Eureka client dependencies in their pinned revisions; the runtime E2E workflow verifies registration before traffic tests.",
+      "Training-Service targets Java 17; Eureka Server, API Gateway, and Trains-Service target Java 21."
     ]
   },
   "resourcePolicy": {
@@ -234,15 +236,15 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "11033cdb1d8c68bdf1867222e6b6f37b92694222"
+      "sha": "094dacd77c7ff393aacfab3b6f36c632491df3d0"
     },
     {
       "service": "training-notification",
-      "sha": "130eb52d52a1c0b62abb11b75f453a1490b22f23"
+      "sha": "4a494934e81bda7708a24da7546dba69eb4a7fc8"
     },
     {
       "service": "saga-orchestrator",
-      "sha": "85c2d0af9d9b33fb33a397ec93c6ec6d5929ede7"
+      "sha": "0b14fe4530c75ff63a6dbed4e849a5770c304a76"
     }
   ]
 }
