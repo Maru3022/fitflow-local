@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   full-compose:
-    name: Build and smoke-test 16 application services plus volume initialization
+    name: Build and smoke-test application services, Kafka initialization, and volume initialization
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -197,8 +197,8 @@ jobs:
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
             | jq -s -e '
-                length == 17
-                and all(.[]; if .Service == "media-volume-init"
+                length == 18
+                and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init")
                   then .State == "exited" and .ExitCode == 0
                   else .State == "running" and (.Health == "" or .Health == "healthy")
                   end)
