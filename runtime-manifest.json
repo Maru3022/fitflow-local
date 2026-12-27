@@ -9,7 +9,7 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "main",
+      "branch": "fix/prometheus-gateway-management-port",
       "sha": "dba8bde5e0e2fa954f154b60fc3c7474beaea82c",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration"
@@ -87,8 +87,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "main",
-      "sha": "24b6b6a0e8b6aae1c61e9b30b1f4910bd3d09559",
+      "branch": "fix/internal-prometheus-actuator",
+      "sha": "8dfbf5880ed3b61adb866a6ae5caf8a950168030",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
