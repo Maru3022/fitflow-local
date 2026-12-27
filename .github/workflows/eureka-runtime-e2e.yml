@@ -536,19 +536,19 @@ jobs:
                 "${observability[@]}" logs --no-color --tail 80 "$service" 2>&1 | tail -c 150000 > "$diagnostics/observability-$service.log" || true
               done
               python3 - "$diagnostics" <<'PY'
-import os
-import sys
-from pathlib import Path
-root = Path(sys.argv[1])
-secrets = [os.environ.get(name, "") for name in ("E2E_POSTGRES_PASSWORD", "E2E_JWT_SECRET", "E2E_INTERNAL_GATEWAY_SECRET", "E2E_OPENAI_API_KEY", "GRAFANA_ADMIN_PASSWORD", "E2E_JWT_TOKEN")]
-for path in root.iterdir():
-    if path.is_file():
-        content = path.read_text(errors="replace")
-        for secret in secrets:
-            if secret:
-                content = content.replace(secret, "[REDACTED]")
-        path.write_text(content)
-PY
+          import os
+          import sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          secrets = [os.environ.get(name, "") for name in ("E2E_POSTGRES_PASSWORD", "E2E_JWT_SECRET", "E2E_INTERNAL_GATEWAY_SECRET", "E2E_OPENAI_API_KEY", "GRAFANA_ADMIN_PASSWORD", "E2E_JWT_TOKEN")]
+          for path in root.iterdir():
+              if path.is_file():
+                  content = path.read_text(errors="replace")
+                  for secret in secrets:
+                      if secret:
+                          content = content.replace(secret, "[REDACTED]")
+                  path.write_text(content)
+          PY
             fi
             "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
