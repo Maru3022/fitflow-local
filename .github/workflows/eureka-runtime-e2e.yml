@@ -25,7 +25,8 @@ jobs:
           import json
           from pathlib import Path
 
-          applications = json.loads(Path("runtime-manifest.json").read_text())["applications"]
+          manifest = json.loads(Path("runtime-manifest.json").read_text())
+applications = manifest["applications"] + manifest.get("dependencyPins", [])
           names = {
               "eureka-server": "eureka",
               "api-gateway": "gateway",
@@ -210,7 +211,8 @@ jobs:
           import json
           from pathlib import Path
 
-          applications = json.loads(Path("runtime-manifest.json").read_text())["applications"]
+          manifest = json.loads(Path("runtime-manifest.json").read_text())
+applications = manifest["applications"] + manifest.get("dependencyPins", [])
           names = {
               "eureka-server": "eureka",
               "api-gateway": "gateway",
