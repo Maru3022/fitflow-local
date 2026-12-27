@@ -270,8 +270,8 @@ jobs:
         run: |
           set -euo pipefail
           docker build --pull --file debezium/postgres.Dockerfile --tag fitflow/debezium-postgres:16-alpine-hardened .
-          docker build --pull --file debezium/kafka-native.Dockerfile --tag fitflow/debezium-kafka-native:4.4.0-patched .
-          docker pull quay.io/debezium/connect:3.8.0.Final
+          docker build --pull --file debezium/kafka-native.Dockerfile --tag fitflow/debezium-kafka-native:4.3.1-patched .
+          docker pull quay.io/debezium/connect:3.7.1.Final
       - name: Scan PostgreSQL image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
@@ -279,7 +279,7 @@ jobs:
       - name: Scan Kafka image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
-            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-kafka-native:4.4.0-patched
+            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-kafka-native:4.3.1-patched
       - name: Scan Debezium Connect image and report HIGH/CRITICAL CVEs
         shell: bash
         run: |
@@ -290,7 +290,7 @@ jobs:
             aquasec/trivy:0.69.2 image \
               --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 \
               --format json --output /output/trivy-debezium-connect.json \
-              quay.io/debezium/connect:3.8.0.Final
+              quay.io/debezium/connect:3.7.1.Final
           status=$?
           set -e
           if [ -s "$RUNNER_TEMP/trivy-debezium-connect.json" ]; then
