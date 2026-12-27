@@ -460,7 +460,7 @@ jobs:
           for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
             image="${E2E_PROJECT_NAME}-${service}"
             report="$RUNNER_TEMP/fitflow-trivy-reports/${service}.json"
-            echo "::group::Trivy vulnerability scan: function () { [native code] }"
+            echo "::group::Trivy vulnerability scan: ${image}"
             set +e
             docker run --rm \
               --volume /var/run/docker.sock:/var/run/docker.sock \
@@ -486,9 +486,9 @@ jobs:
               ' "$report" | sed 's/^/Trivy finding: /'
             fi
             if [ "$status" -eq 0 ]; then
-              echo "No HIGH or CRITICAL vulnerabilities detected in function () { [native code] }."
+              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
             else
-              echo "::error::HIGH or CRITICAL vulnerabilities detected in function () { [native code] }; see the JSON report artifact."
+              echo "::error::HIGH or CRITICAL vulnerabilities detected in ${image}; see the JSON report artifact."
               scan_failed=1
             fi
             echo "::endgroup::"
