@@ -29,3 +29,7 @@ d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-ke
 d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-key:20
 a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:23
 a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:24
+# Confirmed non-secret CI-only placeholders in historical smoke-test commits.
+bc150509c50adc39be60fe9d550873ac7bc6de79:.github/workflows/ci.yml:generic-api-key:25
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:9
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:10
