@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "main",
-      "sha": "9d8dffa2c010ca626278529d66e146692f7ac3dd",
+      "sha": "dba8bde5e0e2fa954f154b60fc3c7474beaea82c",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration"
     }
