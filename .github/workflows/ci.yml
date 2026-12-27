@@ -279,7 +279,7 @@ jobs:
       - name: Scan Kafka image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
-            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-kafka-native:4.3.1-patched
+            --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 fitflow/debezium-kafka-native:4.4.0-patched
       - name: Scan Debezium Connect image and report HIGH/CRITICAL CVEs
         shell: bash
         run: |
