@@ -102,15 +102,15 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "main",
-      "sha": "c2cdef97320e3d2325e0c0c6c07253ae5a70ce62",
+      "sha": "a23651aac4ca2283abec06f34e42c8af66c6979c",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
       "dockerfile": "${FITFLOW_SHARED_DOCKERFILE}",
-      "springBoot": "3.5.14",
+      "springBoot": "4.1.4",
       "java": "17",
       "eurekaRole": "client",
-      "springCloud": "2025.0.3"
+      "springCloud": "2025.1.6"
     },
     {
       "service": "trains-service",
