@@ -6,6 +6,7 @@ set -Eeuo pipefail
 : "${RUNNER_TEMP:?missing runner temporary directory}"
 
 gateway_url=http://127.0.0.1:18075
+management_url=http://127.0.0.1:18081
 compose=(docker compose -f compose.eureka-e2e.yaml)
 
 outbox_table="$("${compose[@]}" exec -T postgres psql -X -U fitflow -d trains_db -Atqc "SELECT to_regclass('public.outbox_events')")"
@@ -162,22 +163,40 @@ echo "Training-Service restart recovery completed"
 # Evidence closure: assert state transitions and persisted business data.
 # All resources remain isolated to this ephemeral Compose project.
 
+wait_for_management_prometheus() {
+  local status=
+  for _ in $(seq 1 30); do
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --connect-timeout 2 --max-time 5 "$management_url/actuator/prometheus" || true)"
+    if [ "$status" = "200" ]; then
+      echo "Gateway management Prometheus endpoint is reachable on port 8081"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Gateway management Prometheus endpoint did not return HTTP 200 on port 8081 (last status: ${status:-no response})" >&2
+  return 1
+}
+
 circuit_state_value() {
   local state=$1
-  # The Gateway management server listens on 8081 inside its container.
-  # Only /actuator/prometheus is intentionally exposed; scrape it locally
-  # instead of querying /actuator/metrics through the public Gateway port.
-  "${compose[@]}" exec -T api-gateway wget -q -O - \
-    http://127.0.0.1:8081/actuator/prometheus |
-    awk -v expected_state="$state" '
-      index($0, "resilience4j_circuitbreaker_state{") == 1 &&
-      /name="trainsCircuitBreaker"/ &&
-      index($0, "state=\"" expected_state "\"") {
-        value = $NF
+  local metrics
+  # MANAGEMENT_SERVER_PORT is isolated on 8081; it is deliberately separate
+  # from the public Gateway application port 8075.
+  metrics="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 \
+    "$management_url/actuator/prometheus")" || return 1
+  # Aggregate every matching series: an active state is represented by a gauge of 1.
+  printf '%s\n' "$metrics" |
+    awk -v name="trainsCircuitBreaker" -v state="$state" '
+      $1 ~ /^resilience4j_circuitbreaker_state\{/ &&
+      index($1, "name=\"" name "\"") &&
+      index($1, "state=\"" state "\"") {
+        value = $NF + 0
+        if (!found || value > maximum) maximum = value
         found = 1
       }
       END {
-        if (found) print value
+        if (found) print maximum
         else print 0
       }
     '
@@ -264,6 +283,7 @@ wait_for_trains_registration() {
   return 1
 }
 echo "Verifying explicit CircuitBreaker state transitions"
+wait_for_management_prometheus
 docker compose -f compose.eureka-e2e.yaml stop trains-service
 for attempt in $(seq 1 10); do
   status="$(gateway_status /api/v1/plans)"
@@ -367,38 +387,37 @@ echo "Verifying Redis feed-cache fallback independently of Gateway rate limiting
 redis_test_user="reliability-redis-$(openssl rand -hex 6)"
 feed_before_file="$RUNNER_TEMP/reliability-feed-before-redis-outage.json"
 feed_status=000
-# Capture the body over the Docker exec stream instead of writing into the
-# application container. Its root filesystem is read-only, so container-side
-# temp files are not a reliable place for CI evidence.
-recommendation_feed_request() {
-  local destination=$1
-  local max_time=$2
-  local response status body
-
-  response="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
+fetch_recommendation_feed() {
+  local output_file="$1"
+  local max_time="$2"
+  local response
+  if response="$(docker compose -f compose.eureka-e2e.yaml exec -T recommendation-service \
     curl --silent --show-error --connect-timeout 2 --max-time "$max_time" \
-    --write-out $'\n%{http_code}' \
+    --output - --write-out $'\n%{http_code}' \
     -H "X-User-Id: $redis_test_user" \
     -H "X-Internal-Gateway-Secret: $E2E_INTERNAL_GATEWAY_SECRET" \
-    'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20' 2>/dev/null || true)"
-
-  if [[ "$response" == *$'\n'* ]]; then
-    status="${response##*$'\n'}"
-    body="${response%$'\n'*}"
-  else
-    status=000
-    body=""
+    'http://127.0.0.1:8026/api/v1/feed/personalized?page=0&size=20')"; then
+    feed_status="${response##*$'\n'}"
+    case "$feed_status" in
+      [0-9][0-9][0-9]) ;;
+      *) feed_status=000; return 1 ;;
+    esac
+    if ! printf '%s' "${response%$'\n'*}" > "$output_file"; then
+      feed_status=000
+      return 1
+    fi
+    return 0
   fi
-  printf '%s' "$body" > "$destination"
-  printf '%s' "$status"
+  feed_status=000
+  return 1
 }
-
 # Use a fresh user ID so this request cannot pass by reading a pre-existing feed cache.
 # This also proves PostgreSQL/Elasticsearch-backed feed computation is healthy after
 # the preceding PostgreSQL restart before Redis is taken down.
 for attempt in $(seq 1 12); do
-  feed_status="$(recommendation_feed_request "$feed_before_file" 8)"
-  if [ "$feed_status" = "200" ] && jq -e '.posts | type == "array"' "$feed_before_file" >/dev/null; then
+  if fetch_recommendation_feed "$feed_before_file" 8 \
+      && [ "$feed_status" = "200" ] \
+      && jq -e '.posts | type == "array"' "$feed_before_file" >/dev/null; then
     break
   fi
   sleep 2
@@ -414,7 +433,10 @@ redis_outage_started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 docker compose -f compose.eureka-e2e.yaml stop redis
 sleep 3
 feed_after_file="$RUNNER_TEMP/reliability-feed-during-redis-outage.json"
-feed_degraded_status="$(recommendation_feed_request "$feed_after_file" 20)"
+feed_degraded_status=000
+if fetch_recommendation_feed "$feed_after_file" 20; then
+  feed_degraded_status="$feed_status"
+fi
 test "$feed_degraded_status" = "200" && jq -e '.posts | type == "array"' "$feed_after_file" >/dev/null || {
   echo "Feed endpoint failed its Redis outage fallback (HTTP $feed_degraded_status)" >&2
   docker compose -f compose.eureka-e2e.yaml logs --since "$redis_outage_started_at" --no-color recommendation-service | tail -n 100 >&2
@@ -428,10 +450,18 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 docker compose -f compose.eureka-e2e.yaml exec -T redis redis-cli ping 2>/dev/null | grep -q PONG
-feed_recovered_file="$RUNNER_TEMP/reliability-feed-after-redis-recovery.json"
-feed_recovered_status="$(recommendation_feed_request "$feed_recovered_file" 20)"
-test "$feed_recovered_status" = "200"
-jq -e '.posts | type == "array"' "$feed_recovered_file" >/dev/null
+feed_after_recovery_file="$RUNNER_TEMP/reliability-feed-after-redis-recovery.json"
+feed_recovered_status=000
+if fetch_recommendation_feed "$feed_after_recovery_file" 20; then
+  feed_recovered_status="$feed_status"
+fi
+test "$feed_recovered_status" = "200" || {
+  echo "Feed endpoint failed after Redis recovery (HTTP $feed_recovered_status)" >&2
+  docker compose -f compose.eureka-e2e.yaml logs --since "$redis_outage_started_at" --no-color recommendation-service | tail -n 100 >&2
+  exit 1
+}
+jq -e '.posts | type == "array"' "$feed_after_recovery_file" >/dev/null
+wait_gateway_status /api/v1/plans 200
 echo "Recommendation feed remained available during Redis outage and after Redis recovery"
 
 echo "Verifying Elasticsearch document persistence and retrieval across restart"
