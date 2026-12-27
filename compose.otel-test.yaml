@@ -54,6 +54,7 @@ services:
 
   api-gateway:
     environment:
+      EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: "5"
       MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: null
       MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED: "true"
       OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://otel-collector:4318/v1/traces
