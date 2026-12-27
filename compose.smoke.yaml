@@ -1,0 +1,40 @@
+name: ${SMOKE_PROJECT_NAME:?Set a unique fitflow-smoke-<12 hex> project name}
+
+services:
+  eureka-server:
+    build:
+      context: ${FITFLOW_EUREKA_CONTEXT:?Set FITFLOW_EUREKA_CONTEXT in .env.smoke}
+      dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
+
+  api-gateway:
+    build:
+      context: ${FITFLOW_GATEWAY_CONTEXT:?Set FITFLOW_GATEWAY_CONTEXT in .env.smoke}
+      dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
+    environment:
+      SPRING_APPLICATION_NAME: api-gateway
+
+  training-service:
+    build:
+      context: ${FITFLOW_TRAINING_CONTEXT:?Set FITFLOW_TRAINING_CONTEXT in .env.smoke}
+      dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
+    environment:
+      SPRING_APPLICATION_NAME: training-service
+
+  trains-service:
+    build:
+      context: ${FITFLOW_TRAINS_CONTEXT:?Set FITFLOW_TRAINS_CONTEXT in .env.smoke}
+      dockerfile: ${FITFLOW_SHARED_DOCKERFILE:?Set FITFLOW_SHARED_DOCKERFILE in .env.smoke}
+    environment:
+      SPRING_APPLICATION_NAME: trains-service
+
+networks:
+  default:
+    name: ${SMOKE_PROJECT_NAME}_default
+
+volumes:
+  postgres-data:
+    name: ${SMOKE_PROJECT_NAME}_postgres-data
+  elastic-data:
+    name: ${SMOKE_PROJECT_NAME}_elastic-data
+  media-data:
+    name: ${SMOKE_PROJECT_NAME}_media-data
