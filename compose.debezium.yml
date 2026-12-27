@@ -1,6 +1,9 @@
 services:
   debezium-postgres:
-    image: postgres:16-alpine
+    image: fitflow/debezium-postgres:16-alpine-hardened
+    build:
+      context: .
+      dockerfile: debezium/postgres.Dockerfile
     environment:
       POSTGRES_DB: saga_orchestrator
       POSTGRES_USER: fitflow
