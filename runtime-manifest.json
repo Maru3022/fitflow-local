@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/prometheus-gateway-management-port",
-      "sha": "dba8bde5e0e2fa954f154b60fc3c7474beaea82c",
+      "branch": "main",
+      "sha": "19523dd20354a79d6de6e7c360e1949601fb67b2",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration"
     }
