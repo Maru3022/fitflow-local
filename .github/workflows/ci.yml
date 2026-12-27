@@ -146,7 +146,7 @@ jobs:
           set -euo pipefail
           docker run --rm -v "$PWD:/work:ro" -w /work ghcr.io/yannh/kubeconform:v0.6.7 \
             -strict -summary \
-            -schema-location "file:///work/k8s/schemas/{{.ResourceKind}}{{.KindSuffix}}.json" \
+            -schema-location "file:///work/k8s/schemas/{{.ResourceKind}}-{{.ResourceAPIVersion}}.json" \
             k8s/clickhouse
       - name: Validate Toxiproxy Compose overlay
         run: docker compose -f compose.yaml -f compose.toxiproxy.yml config --quiet
