@@ -3,5 +3,5 @@
 FROM apache/kafka-native:4.4.0
 
 USER root
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache && apk add --no-cache netcat-openbsd
 USER appuser
