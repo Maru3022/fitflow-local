@@ -17,6 +17,8 @@ RUN go mod edit -require=golang.org/x/net@v0.64.0 \
 FROM scratch
 
 EXPOSE 8474
+USER 65532:65532
+
 ENTRYPOINT ["/toxiproxy"]
 CMD ["-host=0.0.0.0"]
 
