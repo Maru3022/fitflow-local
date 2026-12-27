@@ -333,6 +333,10 @@ jobs:
             exit 1
           }
           echo "Prometheus Gateway scrape target matches management port $gateway_management_port"
+          jq -e '.services["api-gateway"].environment.MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED == "true"
+            and (.services["api-gateway"].environment.MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+              | split(",") | index("prometheus") != null)' "$RUNNER_TEMP/eureka-e2e-compose.json"
+          echo "Gateway Prometheus endpoint is enabled and exposed on the internal management listener"
           if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
             echo "The unique E2E network already exists; refusing to reuse it." >&2
             exit 1
