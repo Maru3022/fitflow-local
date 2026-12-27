@@ -193,6 +193,16 @@ try {
         'up', '--detach', '--wait', '--wait-timeout', '300',
         'postgres', 'redis', 'kafka', 'toxiproxy'
     )
+    $postgresPassword = $env:POSTGRES_PASSWORD
+    if ([string]::IsNullOrWhiteSpace($postgresPassword)) {
+        $postgresPassword = (Invoke-ComposeOutput -ComposeArguments @(
+            'exec', '-T', 'postgres', 'sh', '-ec', 'printf %s "$POSTGRES_PASSWORD"'
+        )).Trim()
+    }
+    if ([string]::IsNullOrWhiteSpace($postgresPassword)) {
+        throw 'PostgreSQL password was not supplied by the environment or the running container.'
+    }
+    $env:PGPASSWORD = $postgresPassword
     $publishedApi = Invoke-ComposeOutput -ComposeArguments @('port', 'toxiproxy', '8474')
     if ($publishedApi.Trim() -notmatch ':(\d+)$') {
         throw "Docker Compose returned an invalid Toxiproxy API port: $publishedApi"
@@ -223,7 +233,7 @@ try {
     Add-Proxy -Name 'fitflow-kafka' -Listen '0.0.0.0:19092' -Upstream 'kafka:9094'
 
     $pg = @(
-        'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', 'postgres',
+        'exec', '-T', '--env', 'PGPASSWORD', 'postgres',
         'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'toxiproxy', '-p', '15432',
         '-U', 'fitflow', '-d', 'postgres'
     )
@@ -265,12 +275,12 @@ try {
     $null = Invoke-ComposeOutput -ComposeArguments ($pg + @('-c', $deleteRequest))
 
     $pgDirect = @(
-        'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', 'postgres',
+        'exec', '-T', '--env', 'PGPASSWORD', 'postgres',
         'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'postgres', '-p', '5432',
         '-U', 'fitflow', '-d', 'postgres'
     )
     $pgAmbiguousRequest = @(
-        'exec', '-T', '--env', 'PGPASSWORD=fitflow-local', '--env', "PGAPPNAME=$applicationName", 'postgres',
+        'exec', '-T', '--env', 'PGPASSWORD', '--env', "PGAPPNAME=$applicationName", 'postgres',
         'psql', '-w', '-v', 'ON_ERROR_STOP=1', '-h', 'toxiproxy', '-p', '15432',
         '-U', 'fitflow', '-d', 'postgres', '-c', $delayedInsert
     )
