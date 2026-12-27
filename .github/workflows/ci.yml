@@ -65,6 +65,17 @@ jobs:
         run: docker compose -f compose.yaml config --quiet
       - name: Validate Temporal Compose overlay
         run: docker compose -f compose.temporal.yml config --quiet
+      - name: Validate Temporal development overlay
+        run: docker compose -f compose.yaml -f compose.temporal.yaml config --quiet
+      - name: Smoke Temporal development server
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f compose.yaml -f compose.temporal.yaml up -d --wait --wait-timeout 120 temporal
+          docker compose -f compose.yaml -f compose.temporal.yaml exec -T temporal temporal operator cluster health
+      - name: Remove Temporal development server
+        if: always()
+        run: docker compose -f compose.yaml -f compose.temporal.yaml rm --stop --force temporal
       - name: Validate Debezium Compose overlay
         run: docker compose -f compose.debezium.yml config --quiet
       - name: Validate Debezium connector and registration script
