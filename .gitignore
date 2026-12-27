@@ -1,8 +1,11 @@
 .env
+.env.*
+!.env.example
+!.env.*.example
+!.env.*.sample
 diagnostics.txt
 failed-services.log
 *.log
-temporal-data/
 FITFLOW_SECURITY_INCIDENT_REPORT.md
 
 # Build and dependency output
@@ -15,6 +18,7 @@ node_modules/
 .docker-local/
 
 # Local persistent volume data
+temporal-data/
 data/
 .data/
 volumes/
@@ -23,3 +27,16 @@ postgres-data/
 redis-data/
 elastic-data/
 kafka-data/
+
+# Terraform local state, plans, variable files, and downloaded providers
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Local worktrees and generated integration fixtures
+.fitflow-work/

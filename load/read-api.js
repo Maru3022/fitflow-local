@@ -2,18 +2,61 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 const base = (__ENV.BASE_URL || 'http://host.docker.internal:5173').replace(/\/$/, '');
-const users = Number(__ENV.USERS || 20);
-if (!Number.isInteger(users) || users < 1 || users > 200) {
-  throw new Error('USERS must be an integer between 1 and 200');
+const profileName = __ENV.PROFILE || 'load';
+const profiles = {
+  smoke: {
+    users: 1,
+    stages: [{ duration: '10s', target: 1 }, { duration: '5s', target: 0 }],
+  },
+  load: {
+    users: 20,
+    stages: [
+      { duration: '30s', target: 5 },
+      { duration: '1m', target: 20 },
+      { duration: '2m', target: 20 },
+      { duration: '30s', target: 0 },
+    ],
+  },
+  stress: {
+    users: 50,
+    stages: [
+      { duration: '30s', target: 10 },
+      { duration: '30s', target: 25 },
+      { duration: '1m', target: 50 },
+      { duration: '1m', target: 50 },
+      { duration: '30s', target: 25 },
+      { duration: '30s', target: 0 },
+    ],
+  },
+  spike: {
+    users: 50,
+    stages: [
+      { duration: '5s', target: 1 },
+      { duration: '5s', target: 50 },
+      { duration: '30s', target: 50 },
+      { duration: '5s', target: 1 },
+      { duration: '10s', target: 0 },
+    ],
+  },
+  soak: {
+    users: 20,
+    stages: [
+      { duration: '30s', target: 5 },
+      { duration: '30s', target: 20 },
+      { duration: '30m', target: 20 },
+      { duration: '30s', target: 0 },
+    ],
+  },
+};
+const profile = profiles[profileName];
+if (!profile) {
+  throw new Error(`Unknown PROFILE "${profileName}"; choose smoke, load, stress, spike, or soak`);
 }
+
 export const options = {
   setupTimeout: '5m',
-  stages: [
-    { duration: '30s', target: Math.min(5, users) },
-    { duration: '1m', target: users },
-    { duration: '2m', target: users },
-    { duration: '30s', target: 0 },
-  ],
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(50)', 'p(90)', 'p(95)', 'p(99)'],
+  stages: profile.stages,
   thresholds: {
     'http_req_failed{phase:read}': ['rate<0.01'],
     'http_req_duration{phase:read}': ['p(95)<500', 'p(99)<1000'],
@@ -25,7 +68,7 @@ export const options = {
 export function setup() {
   const run = `${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
   const tokens = [];
-  for (let i = 0; i < users; i++) {
+  for (let i = 0; i < profile.users; i++) {
     const response = http.post(`${base}/api/v1/auth/register`, JSON.stringify({
       username: `load_${run}_${i}`,
       email: `load_${run}_${i}@example.com`,
