@@ -1,6 +1,6 @@
 # Local Debezium outbox runtime
 
-This overlay runs an isolated PostgreSQL instance with logical replication, a single-node Kafka KRaft broker, and Debezium Connect. It does not replace or expose the main FitFlow PostgreSQL/Kafka services.
+This overlay runs an isolated PostgreSQL instance with logical replication, a single-node Kafka 4.3.2 KRaft broker, and Debezium Connect 3.7.1. It does not replace or expose the main FitFlow PostgreSQL/Kafka services.
 
 Set unique local-only credentials in your shell before starting the profile:
 

@@ -27,7 +27,7 @@ services:
       retries: 20
 
   debezium-kafka:
-    image: apache/kafka:3.9.1
+    image: apache/kafka:4.3.2
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -47,7 +47,7 @@ services:
       retries: 30
 
   debezium-connect:
-    image: debezium/connect:3.0.0.Final
+    image: debezium/connect:3.7.1.Final
     depends_on:
       debezium-postgres:
         condition: service_healthy

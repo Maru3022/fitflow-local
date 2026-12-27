@@ -141,9 +141,12 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 fitflow-analytics-pipeline:ci
       - name: Validate ClickHouse Kubernetes manifests
-        run: docker run --rm -v "$PWD:/work:ro" -w /work ghcr.io/yannh/kubeconform:v0.6.7 \
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/work:ro" -w /work ghcr.io/yannh/kubeconform:v0.6.7 \
             -strict -summary \
-            -schema-location "file:///work/k8s/schemas/{{.ResourceKind}}-{{.ResourceAPIVersion}}.json" \
+            -schema-location "file:///work/k8s/schemas/{{.ResourceKind}}{{.KindSuffix}}.json" \
             k8s/clickhouse
       - name: Validate Toxiproxy Compose overlay
         run: docker compose -f compose.yaml -f compose.toxiproxy.yml config --quiet
@@ -262,8 +265,8 @@ jobs:
             --tag fitflow/debezium-postgres:16-alpine-hardened \
             "$GITHUB_WORKSPACE"
           docker run --rm fitflow/debezium-postgres:16-alpine-hardened postgres --version
-          docker pull apache/kafka:3.9.1
-          docker pull debezium/connect:3.0.0.Final
+          docker pull apache/kafka:4.3.2
+          docker pull debezium/connect:3.7.1.Final
       - name: Scan PostgreSQL image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
@@ -271,8 +274,8 @@ jobs:
       - name: Scan Kafka image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
-            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 apache/kafka:3.9.1
+            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 apache/kafka:4.3.2
       - name: Scan Debezium Connect image for HIGH and CRITICAL vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
-            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 debezium/connect:3.0.0.Final
+            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 debezium/connect:3.7.1.Final
