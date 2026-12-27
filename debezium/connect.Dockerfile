@@ -4,4 +4,24 @@ FROM quay.io/debezium/connect-base:3.8.0.Final
 
 ENV DEBEZIUM_VERSION=3.8.0.Final POSTGRES_MD5=26d695bfbc49d683ceece6b82983845d
 
-RUN docker-maven-download debezium postgres "$DEBEZIUM_VERSION" "$POSTGRES_MD5"
+RUN set -eux; \
+    docker-maven-download debezium postgres "$DEBEZIUM_VERSION" "$POSTGRES_MD5"; \
+    workdir="$(mktemp -d)"; \
+    fetch_maven() { \
+      group_path="$1"; artifact="$2"; version="$3"; \
+      file="${artifact}-${version}.jar"; \
+      url="https://repo.maven.apache.org/maven2/${group_path}/${artifact}/${version}/${file}"; \
+      curl -fsSL "$url" -o "$workdir/$file"; \
+      curl -fsSL "$url.sha256" -o "$workdir/$file.sha256"; \
+      expected="$(awk '{print $1}' "$workdir/$file.sha256")"; \
+      printf '%s  %s\n' "$expected" "$workdir/$file" | sha256sum -c -; \
+    }; \
+    fetch_maven org/apache/kafka kafka-clients 4.4.0; \
+    fetch_maven at/yawk/lz4 lz4-java 1.11.4; \
+    fetch_maven org/xerial/snappy snappy-java 1.1.10.9; \
+    for artifact in netty-common netty-buffer netty-transport netty-resolver netty-codec netty-handler netty-codec-http netty-codec-http2 netty-resolver-dns netty-transport-native-unix-common; do \
+      fetch_maven io/netty "$artifact" 4.1.137.Final; \
+    done; \
+    find /kafka -type f \( -name 'kafka-clients-*.jar' -o -name 'lz4-java-*.jar' -o -name 'snappy-java-*.jar' -o -name 'netty-*.jar' \) -delete; \
+    install -m 0644 "$workdir"/*.jar /kafka/libs/; \
+    rm -rf "$workdir"
