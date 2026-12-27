@@ -1,0 +1,675 @@
+name: Eureka runtime verification
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, security/fitflow-runtime-clean]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-convergence:
+    name: Critical dependency baselines
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout FitFlow manifest
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Read pinned service revisions
+        id: pins
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("runtime-manifest.json").read_text())
+          applications = manifest["applications"] + manifest.get("dependencyPins", [])
+          names = {
+              "eureka-server": "eureka",
+              "api-gateway": "gateway",
+              "training-service": "training",
+              "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
+          }
+          for application in applications:
+              key = names.get(application["service"])
+              if key:
+                  print(f"{key}={application['sha']}")
+          for repository in json.loads(Path("runtime-manifest.json").read_text()).get("supportingRepositories", []):
+              if repository.get("repository", "").endswith("/Recommendation-Service"):
+                  print(f"recommendation={repository['sha']}")
+          PY
+      - name: Checkout Eureka Server
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Eureka-server
+          ref: ${{ steps.pins.outputs.eureka }}
+          path: integration/eureka-server
+      - name: Checkout API Gateway
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/API_Gateway
+          ref: ${{ steps.pins.outputs.gateway }}
+          path: integration/api-gateway
+      - name: Checkout Training-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Servive
+          ref: ${{ steps.pins.outputs.training }}
+          path: integration/training-service
+      - name: Checkout Trains-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Trains-Service
+          ref: ${{ steps.pins.outputs.trains }}
+          path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
+      - name: Checkout Recommendation-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
+      - name: Set up Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: integration/**/pom.xml
+      - name: Inspect dependency trees and enforce patched library baselines
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dependency-trees"
+          for service in eureka-server api-gateway training-service trains-service training-nutrition training-notification saga-orchestrator recommendation-service; do
+            echo "::group::${service} dependency tree"
+            (
+              cd "integration/${service}"
+              for attempt in 1 2 3; do
+                set +e
+                mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.wagon.http.retryHandler.requestSentEnabled=true \
+                  org.apache.maven.plugins:maven-dependency-plugin:3.8.1:tree \
+                  -Dverbose \
+                  -DoutputType=text \
+                  -DoutputFile="$RUNNER_TEMP/dependency-trees/${service}.txt" 2>&1 | tee "$RUNNER_TEMP/${service}-dependency-tree.log"
+                maven_status=${PIPESTATUS[0]}
+                set -e
+                if [ "$maven_status" -eq 0 ]; then
+                  break
+                fi
+                if ! grep -Eq 'Too Many Requests|status code: (429|5[0-9]{2})' "$RUNNER_TEMP/${service}-dependency-tree.log" || [ "$attempt" -eq 3 ]; then
+                  exit "$maven_status"
+                fi
+                sleep "$((attempt * 15))"
+              done
+            )
+            grep -E 'org\.springframework(\.boot|\.cloud)?:|com\.netflix\.(eureka|discovery):' \
+              "$RUNNER_TEMP/dependency-trees/${service}.txt" || true
+            echo "::endgroup::"
+          done
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          import re
+          import sys
+
+          expected = {
+              "at.yawk.lz4:lz4-java": "1.11.4",
+              "org.xerial.snappy:snappy-java": "1.1.10.9",
+              "org.apache.httpcomponents.core5:httpcore5": "5.4.4",
+              "org.apache.httpcomponents.core5:httpcore5-h2": "5.4.4",
+              "com.google.guava:guava": "33.8.0-jre",
+              "com.fasterxml.jackson.core:jackson-databind": "2.21.8",
+          }
+          pattern = re.compile(r"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):jar:([^:\s]+):(compile|runtime)\b")
+          root = Path(os.environ["RUNNER_TEMP"]) / "dependency-trees"
+          failed = False
+          for report in sorted(root.glob("*.txt")):
+              selected = {}
+              for line in report.read_text(errors="replace").splitlines():
+                  if "omitted for duplicate" in line:
+                      continue
+                  match = pattern.search(line)
+                  if not match:
+                      continue
+                  coordinate = f"{match.group(1)}:{match.group(2)}"
+                  if coordinate in expected:
+                      selected.setdefault(coordinate, set()).add(match.group(3))
+              for coordinate, required in expected.items():
+                  versions = selected.get(coordinate, set())
+                  if not versions:
+                      continue
+                  if versions != {required}:
+                      print(f"::error file={report.name}::{coordinate} selected {sorted(versions)}; required {required}")
+                      failed = True
+                  else:
+                      print(f"{report.stem}: {coordinate}={required}")
+          if failed:
+              sys.exit(1)
+          PY
+      - name: Upload resolved dependency trees
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eureka-discovery-dependency-trees
+          path: ${{ runner.temp }}/dependency-trees/*.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  eureka-runtime-e2e:
+    name: Isolated Eureka and observability runtime E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GRAFANA_ADMIN_USER: fitflow-ci
+      OBSERVABILITY_PROJECT_NAME: fitflow-observability-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout FitFlow manifest and Compose files
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+      - name: Set unique isolated project name
+        shell: bash
+        run: |
+          set -euo pipefail
+          suffix="$(printf '%s' "${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}" | sha256sum | cut -c1-12)"
+          echo "E2E_PROJECT_NAME=fitflow-smoke-${suffix}" >> "$GITHUB_ENV"
+      - name: Generate masked ephemeral smoke credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in E2E_POSTGRES_PASSWORD E2E_JWT_SECRET E2E_INTERNAL_GATEWAY_SECRET E2E_OPENAI_API_KEY GRAFANA_ADMIN_PASSWORD; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - name: Read pinned service revisions
+        id: pins
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+
+          manifest = json.loads(Path("runtime-manifest.json").read_text())
+          applications = manifest["applications"] + manifest.get("dependencyPins", [])
+          names = {
+              "eureka-server": "eureka",
+              "api-gateway": "gateway",
+              "training-service": "training",
+              "trains-service": "trains",
+              "training-nutrition": "nutrition",
+              "training-notification": "notification",
+              "saga-orchestrator": "saga",
+          }
+          for application in applications:
+              key = names.get(application["service"])
+              if key:
+                  print(f"{key}={application['sha']}")
+          recommendation = next(
+              repository for repository in json.loads(
+                  Path("runtime-manifest.json").read_text()
+              )["supportingRepositories"]
+              if repository["repository"] == "https://github.com/Maru3022/Recommendation-Service"
+          )
+          print(f"recommendation={recommendation['sha']}")
+          PY
+      - name: Checkout Eureka Server
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Eureka-server
+          ref: ${{ steps.pins.outputs.eureka }}
+          path: integration/eureka-server
+      - name: Checkout API Gateway
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/API_Gateway
+          ref: ${{ steps.pins.outputs.gateway }}
+          path: integration/api-gateway
+      - name: Checkout Training-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Servive
+          ref: ${{ steps.pins.outputs.training }}
+          path: integration/training-service
+      - name: Checkout Trains-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Trains-Service
+          ref: ${{ steps.pins.outputs.trains }}
+          path: integration/trains-service
+      - name: Checkout Training-Nutrition
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training-Nutrition
+          ref: ${{ steps.pins.outputs.nutrition }}
+          path: integration/training-nutrition
+      - name: Checkout Training-Notification
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Training_Notification
+          ref: ${{ steps.pins.outputs.notification }}
+          path: integration/training-notification
+      - name: Checkout Saga-Orchestrator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Saga-Orchestrator
+          ref: ${{ steps.pins.outputs.saga }}
+          path: integration/saga-orchestrator
+      - name: Checkout Recommendation-Service
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
+      - name: Checkout Recommendation-Service observability configuration
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          repository: Maru3022/Recommendation-Service
+          ref: ${{ steps.pins.outputs.recommendation }}
+          path: integration/recommendation-service
+      - name: Read-only hosted runner resource preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          available_kib="$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)"
+          docker_limit="$(docker info --format '{{.MemTotal}}')"
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          disk_available_kib="$(df -Pk "$docker_root" | awk 'NR == 2 {print $4}')"
+          map_count="$(sysctl -n vm.max_map_count)"
+          printf 'MemAvailableKiB=%s DockerMemoryBytes=%s DockerRoot=%s DockerDiskAvailableKiB=%s vm.max_map_count=%s\n' \
+            "$available_kib" "$docker_limit" "$docker_root" "$disk_available_kib" "$map_count"
+          if [ "$available_kib" -lt $((12 * 1024 * 1024)) ] \
+            || [ "$docker_limit" -lt $((12 * 1024 * 1024 * 1024)) ] \
+            || [ "$disk_available_kib" -lt $((20 * 1024 * 1024)) ] \
+            || [ "$map_count" -lt 262144 ]; then
+            echo "Insufficient read-only runner capacity for the bounded runtime; no builds or containers will be started." >&2
+            exit 1
+          fi
+      - name: Validate isolated Compose model
+        run: |
+          docker compose -f compose.eureka-e2e.yaml config --quiet
+          docker compose -f compose.eureka-e2e.yaml config --format json > "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '(.volumes | keys) == ["elasticsearch-data", "postgres-data"]' "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '(.services["api-gateway"].environment | has("TRAINING_SERVICE_URI") | not)
+            and (.services["api-gateway"].environment | has("TRAINS_SERVICE_URI") | not)' \
+            "$RUNNER_TEMP/eureka-e2e-compose.json"
+          jq -e '.services["recommendation-service"].environment
+            | has("INTERNAL_GATEWAY_SECRET")' \
+            "$RUNNER_TEMP/eureka-e2e-compose.json"
+          if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
+            echo "The unique E2E network already exists; refusing to reuse it." >&2
+            exit 1
+          fi
+          FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default" \
+            docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+              -f integration/recommendation-service/docker-compose.observability.yml config --quiet
+          for volume in loki-data promtail-positions prometheus-data grafana-data; do
+            name="${OBSERVABILITY_PROJECT_NAME}_${volume}"
+            if docker volume inspect "$name" >/dev/null 2>&1; then
+              echo "The unique observability volume already exists; refusing to reuse it." >&2
+              exit 1
+            fi
+          done
+          docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-before-e2e.txt"
+      - name: Confirm exact pinned checkouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C integration/eureka-server rev-parse HEAD)" = "${{ steps.pins.outputs.eureka }}"
+          test "$(git -C integration/api-gateway rev-parse HEAD)" = "${{ steps.pins.outputs.gateway }}"
+          test "$(git -C integration/training-service rev-parse HEAD)" = "${{ steps.pins.outputs.training }}"
+          test "$(git -C integration/trains-service rev-parse HEAD)" = "${{ steps.pins.outputs.trains }}"
+          test "$(git -C integration/training-nutrition rev-parse HEAD)" = "${{ steps.pins.outputs.nutrition }}"
+          test "$(git -C integration/training-notification rev-parse HEAD)" = "${{ steps.pins.outputs.notification }}"
+          test "$(git -C integration/saga-orchestrator rev-parse HEAD)" = "${{ steps.pins.outputs.saga }}"
+          test "$(git -C integration/recommendation-service rev-parse HEAD)" = "${{ steps.pins.outputs.recommendation }}"
+      - name: Run pinned Recommendation-Service unit tests
+        working-directory: integration/recommendation-service
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-21 \
+            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+      - name: Package pinned Training-Notification artifact for distroless image
+        working-directory: integration/training-notification
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --workdir /workspace \
+            --entrypoint /bin/sh \
+            maven:3.9.12-eclipse-temurin-17 \
+            -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package'
+      - name: Package pinned Eureka and API Gateway artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in eureka-server api-gateway; do
+            docker run --rm \
+              --user "$(id -u):$(id -g)" \
+              --env HOME=/tmp \
+              --volume "$PWD/integration/$service:/workspace" \
+              --workdir /workspace \
+              maven:3.9.12-eclipse-temurin-21 \
+              mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 -DskipTests package
+          done
+          find integration/eureka-server/target -maxdepth 1 -type f -name '*-exec.jar' -print -quit | grep -q .
+          test -s integration/api-gateway/target/API_Gateway-0.0.1-SNAPSHOT.jar
+      - name: Build pinned service images sequentially with bounded transient retries
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/fitflow-image-build-logs"
+          services=(eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend)
+          for service in "${services[@]}"; do
+            echo "::group::Build ${service}"
+            succeeded=false
+            for attempt in 1 2 3; do
+              log="$RUNNER_TEMP/fitflow-image-build-logs/${service}-attempt-${attempt}.log"
+              if docker compose --progress plain --parallel 1 -f compose.eureka-e2e.yaml build "$service" >"$log" 2>&1; then
+                tail -n 35 "$log"
+                succeeded=true
+                break
+              else
+                status=$?
+              fi
+              tail -n 100 "$log" || true
+              if [ "$attempt" -lt 3 ] && grep -Eqi 'Too Many Requests|status code: (429|5[0-9]{2})|TLS handshake timeout|connection reset|unexpected EOF|i/o timeout|temporary failure resolving|context deadline exceeded' "$log"; then
+                echo "::warning::Transient registry or dependency-network failure while building ${service}; retry ${attempt}/3."
+                sleep "$((attempt * 20))"
+                continue
+              fi
+              echo "::error::Image build failed for ${service} (exit ${status}); see the bounded log above."
+              exit "$status"
+            done
+            if [ "$succeeded" != true ]; then
+              echo "::error::Image build retries exhausted for ${service}."
+              exit 1
+            fi
+            echo "::endgroup::"
+          done
+      - name: Upload bounded image build diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-e2e-image-build-logs
+          path: ${{ runner.temp }}/fitflow-image-build-logs/*.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Generate CycloneDX SBOMs for first-party runtime images
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/fitflow-sboms"
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
+            image="${E2E_PROJECT_NAME}-${service}"
+            docker run --rm \
+              --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
+              --volume "$RUNNER_TEMP/fitflow-sboms:/output" \
+              aquasec/trivy:0.77.0 image \
+                --format cyclonedx \
+                --output "/output/${service}.cdx.json" \
+                "$image"
+          done
+      - name: Scan first-party runtime images for HIGH and CRITICAL vulnerabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          scan_failed=0
+          for service in eureka-server api-gateway training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator frontend; do
+            image="${E2E_PROJECT_NAME}-${service}"
+            echo "::group::Trivy vulnerability scan: ${image}"
+            if docker run --rm \
+              --volume /var/run/docker.sock:/var/run/docker.sock \
+              --volume "$RUNNER_TEMP/trivy-cache:/root/.cache/" \
+              aquasec/trivy:0.77.0 image \
+                --scanners vuln \
+                --severity HIGH,CRITICAL \
+                --exit-code 1 \
+                --no-progress \
+                "$image"; then
+              echo "No HIGH or CRITICAL vulnerabilities detected in ${image}."
+            else
+              echo "::error::HIGH or CRITICAL vulnerabilities detected in ${image}."
+              scan_failed=1
+            fi
+            echo "::endgroup::"
+          done
+          if [[ "$scan_failed" -ne 0 ]]; then
+            exit 1
+          fi
+      - name: Upload first-party CycloneDX SBOMs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fitflow-first-party-sboms
+          path: ${{ runner.temp }}/fitflow-sboms/*.cdx.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Run real Eureka registration, routing, and recovery scenario
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          compose=(docker compose -f compose.eureka-e2e.yaml)
+          observability=(docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+            -f integration/recommendation-service/docker-compose.observability.yml)
+          export FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default"
+          cleanup() {
+            result=$?
+            if [ "$result" -ne 0 ]; then
+              echo "Isolated runtime failed; sanitized application logs follow:"
+              "${compose[@]}" ps --all || true
+              "${compose[@]}" logs --no-color --tail 50 || true
+            fi
+            "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
+            "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
+            docker volume ls --quiet | sort > "$RUNNER_TEMP/volumes-after-e2e.txt"
+            if ! diff -u "$RUNNER_TEMP/volumes-before-e2e.txt" "$RUNNER_TEMP/volumes-after-e2e.txt"; then
+              echo "The E2E run changed the Docker named-volume set." >&2
+              result=1
+            fi
+            exit "$result"
+          }
+          trap cleanup EXIT
+
+          "${compose[@]}" up -d --wait --wait-timeout 300 postgres redis kafka elasticsearch eureka-server jaeger otel-collector
+          "${compose[@]}" up -d --wait --wait-timeout 300 training-service trains-service recommendation-service
+          # Allow the gateway healthcheck its full 90s start period plus 40 x 5s retries.
+          "${compose[@]}" up -d --wait --wait-timeout 300 api-gateway frontend
+
+          registry_url=http://127.0.0.1:18761/eureka/apps
+          registry_has_up_instance() {
+            registry_json=$(curl --fail --silent --show-error \
+              -H 'Accept: application/json' "$registry_url") || return 2
+            printf '%s' "$registry_json" |
+              jq -e --arg app "$1" '
+                [
+                  (.applications.application // [] |
+                    if type == "array" then .[] else . end)
+                  | select(.name == $app)
+                  | (.instance | if type == "array" then .[] else . end)
+                  | select(.status == "UP")
+                ] | length > 0
+              ' >/dev/null
+          }
+          wait_for_up_instance() {
+            app=$1
+            for attempt in $(seq 1 90); do
+              if registry_has_up_instance "$app"; then
+                echo "$app registered and UP"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "$app did not register as UP" >&2
+            return 1
+          }
+          wait_for_absent_instance() {
+            app=$1
+            for attempt in $(seq 1 45); do
+              if registry_has_up_instance "$app"; then
+                sleep 2
+                continue
+              else
+                registry_status=$?
+                if [ "$registry_status" -eq 1 ]; then
+                  echo "$app is no longer UP in Eureka"
+                  return 0
+                fi
+              fi
+              sleep 2
+            done
+            echo "$app remained UP in Eureka beyond the configured lease/eviction window" >&2
+            return 1
+          }
+          wait_for_up_route() {
+            path=$1
+            for attempt in $(seq 1 45); do
+              status=$(curl --silent --output "$RUNNER_TEMP/e2e-response.json" \
+                --write-out '%{http_code}' --connect-timeout 2 --max-time 8 \
+                -H "Authorization: Bearer $jwt" "http://127.0.0.1:18075$path" 2>/dev/null || true)
+              if [ "$status" = "200" ]; then
+                echo "Gateway $path returned HTTP 200"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "Gateway $path did not recover to HTTP 200 (last status: ${status:-none})" >&2
+            return 1
+          }
+
+          wait_for_up_instance TRAINING-SERVICE
+          wait_for_up_instance TRAINS-SERVICE
+          wait_for_up_instance API-GATEWAY
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:16686/ >/dev/null
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 \
+            http://127.0.0.1:13133/ >/dev/null
+
+          python3 - <<'PY' > "$RUNNER_TEMP/e2e.jwt"
+          import base64
+          import hashlib
+          import hmac
+          import json
+          import os
+          import time
+          import uuid
+
+          def encode(value):
+              return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
+
+          header = encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+          now = int(time.time())
+          claims = {
+              "iss": "fitflow",
+              "aud": ["fitflow-api"],
+              "sub": str(uuid.uuid4()),
+              "role": "ATHLETE",
+              "type": "access",
+              "iat": now,
+              "nbf": now - 1,
+              "exp": now + 600,
+          }
+          payload = encode(json.dumps(claims, separators=(",", ":")).encode())
+          unsigned = f"{header}.{payload}"
+          signature = hmac.new(
+              os.environ["E2E_JWT_SECRET"].encode(),
+              unsigned.encode(),
+              hashlib.sha256,
+          ).digest()
+          print(f"{unsigned}.{encode(signature)}")
+          PY
+          jwt=$(cat "$RUNNER_TEMP/e2e.jwt")
+          echo "::add-mask::$jwt"
+          export E2E_JWT_TOKEN="$jwt"
+          bash ./scripts/verify-observability-runtime.sh
+          bash ./scripts/verify-integrated-runtime.sh
+          bash ./scripts/verify-reliability-runtime.sh
+          bash ./scripts/verify-security-acceptance.sh
+
+          wait_for_up_route /api/v1/exercises
+          training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
+            --write-out '%{http_code}' --connect-timeout 2 --max-time 20 \
+            -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/exercises)
+          test "$training_status" = "200" || {
+            echo "Gateway -> Training-Service returned HTTP $training_status" >&2
+            exit 1
+          }
+          echo "Gateway -> Training-Service /api/v1/exercises returned HTTP 200"
+
+          wait_for_up_route /api/v1/plans
+          trains_status=$(curl --silent --output "$RUNNER_TEMP/trains-response.json" \
+            --write-out '%{http_code}' --connect-timeout 2 --max-time 20 \
+            -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/plans)
+          test "$trains_status" = "200" || {
+            echo "Gateway -> Trains-Service returned HTTP $trains_status" >&2
+            exit 1
+          }
+          echo "Gateway -> Trains-Service returned HTTP 200"
+          echo "Training-Service has no Training -> Trains HTTP/discovery client; both services were routed independently through Eureka."
+
+          "${compose[@]}" kill -s SIGKILL training-service
+          wait_for_absent_instance TRAINING-SERVICE
+          unavailable=false
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+              --connect-timeout 2 --max-time 8 \
+              -H "Authorization: Bearer $jwt" http://127.0.0.1:18075/api/v1/exercises 2>/dev/null || true)
+            if [ "$status" != "200" ]; then
+              unavailable=true
+              echo "Gateway stopped returning HTTP 200 after Training-Service disappeared (status $status)"
+              break
+            fi
+            sleep 2
+          done
+          test "$unavailable" = true || {
+            echo "Gateway continued returning HTTP 200 after Training-Service was removed from Eureka." >&2
+            exit 1
+          }
+
+          # Keep the same full healthcheck budget when recovering the killed service.
+          "${compose[@]}" up -d --wait --wait-timeout 300 training-service
+          wait_for_up_instance TRAINING-SERVICE
+          wait_for_up_route /api/v1/exercises
+      - name: Cleanup isolated Eureka E2E containers
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          export FITFLOW_NETWORK_NAME="${E2E_PROJECT_NAME}_default"
+          docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
+            -f integration/recommendation-service/docker-compose.observability.yml \
+            down --remove-orphans --volumes --timeout 5
+          docker compose -f compose.eureka-e2e.yaml down --remove-orphans --volumes --timeout 5
+
