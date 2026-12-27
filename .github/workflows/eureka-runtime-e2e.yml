@@ -516,7 +516,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'status=$?; printf "::error file=%s,line=%s::runtime orchestration failed (exit %s)\\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
+          trap 'status=$?; printf "::error file=%s,line=%s::runtime orchestration failed (exit %s)\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
           compose=(docker compose -f compose.eureka-e2e.yaml)
           observability=(docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
             -f integration/recommendation-service/docker-compose.observability.yml)
