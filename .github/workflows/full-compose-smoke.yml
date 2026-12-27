@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [feat/block5-product-e2e-security]
   push:
-    branches: [fix/full-compose-smoke-resource-budget]
+    branches: [fix/full-compose-smoke-resource-budget, security/scan-first-party-images]
   workflow_dispatch:
 
 permissions:
