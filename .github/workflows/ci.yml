@@ -74,6 +74,7 @@ jobs:
           FITFLOW_TRAINING_CONTEXT: .
           FITFLOW_TRAINS_CONTEXT: .
           FITFLOW_SHARED_DOCKERFILE: Dockerfile
+          SMOKE_POSTGRES_PASSWORD: ci-only-compose-parse-not-for-deployment-20261227
         run: docker compose --env-file .env.smoke.example -f compose.yaml -f compose.smoke.yaml config --quiet
       - name: Initialize isolated PostgreSQL with least-privilege roles
         run: docker compose -f compose.yaml up -d --wait --wait-timeout 120 postgres

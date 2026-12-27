@@ -195,10 +195,12 @@ foreach ($application in $manifest.applications) {
         throw "Maven pom.xml is missing from the $($application.service) build context"
     }
 
-    $actualBranch = (& git -C $contextPath branch --show-current).Trim()
+    $actualBranchOutput = & git -C $contextPath branch --show-current
     if ($LASTEXITCODE -ne 0) {
         throw "Could not read Git branch for $($application.service)"
     }
+    $actualBranch = [string]($actualBranchOutput -join "")
+    $actualBranch = $actualBranch.Trim()
     $actualSha = (& git -C $contextPath rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) {
         throw "Could not read Git SHA for $($application.service)"
@@ -218,7 +220,9 @@ foreach ($supportingRepository in $manifest.supportingRepositories) {
     if (-not (Test-Path -LiteralPath $supportPath -PathType Container)) {
         throw "Supporting checkout is missing: $($supportingRepository.repository)"
     }
-    $supportBranch = (& git -C $supportPath branch --show-current).Trim()
+    $supportBranchOutput = & git -C $supportPath branch --show-current
+    $supportBranch = [string]($supportBranchOutput -join "")
+    $supportBranch = $supportBranch.Trim()
     $supportSha = (& git -C $supportPath rev-parse HEAD).Trim()
     $supportBranchMatches = [string]::IsNullOrWhiteSpace($supportBranch) -or $supportBranch -eq $supportingRepository.branch
     if ($LASTEXITCODE -ne 0 -or -not $supportBranchMatches -or $supportSha -ne $supportingRepository.sha) {
