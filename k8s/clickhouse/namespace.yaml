@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fitflow-analytics
+  labels:
+    app: fitflow
+    component: analytics
