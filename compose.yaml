@@ -227,7 +227,8 @@
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "JWT_ISSUER": "fitflow",
         "JWT_ACCESS_AUDIENCE": "fitflow-api",
-        "JWT_REFRESH_AUDIENCE": "fitflow-auth"
+        "JWT_REFRESH_AUDIENCE": "fitflow-auth",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -280,7 +281,8 @@
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
         "SERVER_PORT": "8035",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
