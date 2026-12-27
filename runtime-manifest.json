@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "main",
-      "sha": "ac0588019eac07d58cebbdd2c50454ef9c063b3f",
+      "sha": "9d8dffa2c010ca626278529d66e146692f7ac3dd",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration"
     }
@@ -88,7 +88,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "main",
-      "sha": "d979780ae5d42e2d9b5ec3200c4e33e2acd2c854",
+      "sha": "24b6b6a0e8b6aae1c61e9b30b1f4910bd3d09559",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -236,7 +236,7 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "f6e6c09201f40aa998425b54f194883e209c8178"
+      "sha": "019f78d036ebbeb9a257dc76a7ce4e0472929344"
     },
     {
       "service": "training-notification",
@@ -244,7 +244,7 @@
     },
     {
       "service": "saga-orchestrator",
-      "sha": "1085c20d4126af23bc65bb43c6980d8d2ae1e779"
+      "sha": "286769146f19a8e086f391ccee14434a905c85a1"
     }
   ]
 }
