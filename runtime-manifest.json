@@ -230,5 +230,19 @@
   "resourcePolicy": {
     "status": "no-measured-safe-start-threshold",
     "rule": "Do not start runtime until a fresh read-only preflight shows enough RAM and Docker disk headroom for measured sequential service startup. Build one service at a time and separately account for image-build peak. The prior 12 GiB host RAM figure was a planning threshold, not a measured minimum."
-  }
+  },
+  "dependencyPins": [
+    {
+      "service": "training-nutrition",
+      "sha": "11033cdb1d8c68bdf1867222e6b6f37b92694222"
+    },
+    {
+      "service": "training-notification",
+      "sha": "130eb52d52a1c0b62abb11b75f453a1490b22f23"
+    },
+    {
+      "service": "saga-orchestrator",
+      "sha": "85c2d0af9d9b33fb33a397ec93c6ec6d5929ede7"
+    }
+  ]
 }
