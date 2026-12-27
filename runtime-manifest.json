@@ -87,8 +87,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "fix/internal-prometheus-actuator",
-      "sha": "8dfbf5880ed3b61adb866a6ae5caf8a950168030",
+      "branch": "main",
+      "sha": "3241e1563ed50545c9c57760de7b0345f73cb608",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
