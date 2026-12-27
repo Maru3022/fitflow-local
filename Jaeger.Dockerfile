@@ -1,4 +1,4 @@
-FROM golang:1.27.3-alpine3.24 AS build
+FROM golang:1.27.5-alpine3.24 AS build
 
 ARG JAEGER_SOURCE_COMMIT=d723f91447f29a345c288f37eb8d1ce7807bc0be
 
@@ -11,11 +11,11 @@ RUN git init /src \
 
 WORKDIR /src
 RUN go mod edit \
-        -require=golang.org/x/net@v0.62.0 \
+        -require=golang.org/x/net@v0.64.0 \
         -require=go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
         -require=go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
     && go mod download \
-        golang.org/x/net@v0.62.0 \
+        golang.org/x/net@v0.64.0 \
         go.opentelemetry.io/collector/config/configgrpc@v1.71.0 \
         go.opentelemetry.io/collector/config/confighttp@v1.71.0 \
     && go mod tidy

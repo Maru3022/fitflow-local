@@ -110,7 +110,7 @@
                                               ]
                                 },
                      "otel-collector":  {
-                                            "image":  "otel/opentelemetry-collector-contrib:0.166.0",
+                                            "image":  "otel/opentelemetry-collector-contrib:0.168.0-nightly.80374d5",
                                             "command":  [
                                                             "--config=/etc/otelcol-contrib/config.yaml"
                                                         ],
