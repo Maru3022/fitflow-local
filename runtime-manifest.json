@@ -9,8 +9,8 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/post-action-argument-order",
-      "sha": "8b9f7590bd0c7a2d67c4407544d4ec30cf47ab0b",
+      "branch": "main",
+      "sha": "20ef5f7d7d8f30e0ce671584a3ac5ead74ade052",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration; fixes authenticated post action argument order"
     }
