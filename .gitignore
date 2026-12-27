@@ -40,3 +40,6 @@ tfplan
 
 # Local worktrees and generated integration fixtures
 .fitflow-work/
+
+# Local PostgreSQL backups
+.local-backups/
