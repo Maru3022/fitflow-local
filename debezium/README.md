@@ -13,7 +13,7 @@ docker compose -f compose.debezium.yml up -d --wait
 
 The Connect REST API is bound to loopback at `127.0.0.1:8083`. The connector JSON contains no password; the registration script injects the replication password from the environment and uses the idempotent Connect configuration endpoint.
 
-The isolated database creates a minimal `public.outbox_events` table and logical publication for connector testing. The runtime is built from the official Debezium Connect base image with only the PostgreSQL connector installed, reducing unused connector surface. Debezium 3.8.0.Final is paired with Kafka 4.4.0. Stop the profile without deleting its persistent volume with:
+The isolated database creates a minimal `public.outbox_events` table and logical publication for connector testing. The Connect image is built from the official Debezium Connect base and installs only the PostgreSQL source connector, reducing unused connector surface. Stop the profile without deleting its persistent volume with:
 
 ```powershell
 docker compose -f compose.debezium.yml down
