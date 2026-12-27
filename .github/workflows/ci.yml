@@ -278,6 +278,35 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
             --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 fitflow/debezium-kafka-native:4.4.0-patched
       - name: Scan Debezium Connect image for HIGH and CRITICAL vulnerabilities
+        shell: bash
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
-            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 quay.io/debezium/connect:3.8.0.Final
+          set +e
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$RUNNER_TEMP:/output" \
+            aquasec/trivy:0.69.2 image \
+              --image-src docker \
+              --scanners vuln \
+              --severity HIGH,CRITICAL \
+              --exit-code 1 \
+              --format json \
+              --output /output/trivy-debezium-connect.json \
+              quay.io/debezium/connect:3.8.0.Final
+          status=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/trivy-debezium-connect.json" ]; then
+            jq -r '.Results[]? | .Target as $target | .Vulnerabilities[]? |
+              [.VulnerabilityID, .PkgName, .InstalledVersion,
+               (.FixedVersion // "no-fixed-version"), .Severity, $target] | @tsv' \
+              "$RUNNER_TEMP/trivy-debezium-connect.json" \
+              | sed 's/^/Debezium Connect vulnerability: /'
+          fi
+          exit "$status"
+      - name: Archive Debezium Connect Trivy report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-debezium-connect-${{ github.run_id }}
+          path: ${{ runner.temp }}/trivy-debezium-connect.json
+          if-no-files-found: warn
+          retention-days: 7
