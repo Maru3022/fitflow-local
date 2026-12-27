@@ -337,25 +337,39 @@ jobs:
             and (.services["api-gateway"].environment.MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
               | split(",") | index("prometheus") != null)' "$RUNNER_TEMP/eureka-e2e-compose.json"
           echo "Gateway Prometheus endpoint is enabled and exposed on the internal management listener"
-          jq -e '.services.postgres.environment.TRAINING_DB_PASSWORD != null
-            and .services.postgres.environment.TRAINS_DB_PASSWORD != null
-            and .services.postgres.environment.NUTRITION_DB_PASSWORD != null
-            and .services.postgres.environment.NOTIFICATION_DB_PASSWORD != null
-            and .services.postgres.environment.SAGA_DB_PASSWORD != null
-            and .services.postgres.environment.RECOMMENDATION_DB_PASSWORD != null
-            and .services["training-service"].environment.SPRING_DATASOURCE_USERNAME == "training_app"
-            and .services["training-service"].environment.SPRING_DATASOURCE_PASSWORD == .services.postgres.environment.TRAINING_DB_PASSWORD
-            and .services["trains-service"].environment.DB_USERNAME == "trains_app"
-            and .services["trains-service"].environment.DB_PASSWORD == .services.postgres.environment.TRAINS_DB_PASSWORD
-            and .services["training-nutrition"].environment.SPRING_DATASOURCE_USERNAME == "nutrition_app"
-            and .services["training-nutrition"].environment.SPRING_DATASOURCE_PASSWORD == .services.postgres.environment.NUTRITION_DB_PASSWORD
-            and .services["training-notification"].environment.SPRING_DATASOURCE_USERNAME == "notification_app"
-            and .services["training-notification"].environment.SPRING_DATASOURCE_PASSWORD == .services.postgres.environment.NOTIFICATION_DB_PASSWORD
-            and .services["saga-orchestrator"].environment.SPRING_DATASOURCE_USERNAME == "saga_app"
-            and .services["saga-orchestrator"].environment.SPRING_DATASOURCE_PASSWORD == .services.postgres.environment.SAGA_DB_PASSWORD
-            and .services["recommendation-service"].environment.SPRING_DATASOURCE_USERNAME == "recommendation_app"
-            and .services["recommendation-service"].environment.SPRING_DATASOURCE_PASSWORD == .services.postgres.environment.RECOMMENDATION_DB_PASSWORD'
-            "$RUNNER_TEMP/eureka-e2e-compose.json"
+          echo "Resolved PostgreSQL and application datasource identities (passwords redacted):"
+          jq -r '
+            .services as $s |
+            {
+              postgres_password_keys: ($s.postgres.environment | keys | map(select(endswith("_DB_PASSWORD")))),
+              training: {user: $s["training-service"].environment.SPRING_DATASOURCE_USERNAME, password_matches: ($s["training-service"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.TRAINING_DB_PASSWORD)},
+              trains: {user: $s["trains-service"].environment.DB_USERNAME, password_matches: ($s["trains-service"].environment.DB_PASSWORD == $s.postgres.environment.TRAINS_DB_PASSWORD)},
+              nutrition: {user: $s["training-nutrition"].environment.SPRING_DATASOURCE_USERNAME, password_matches: ($s["training-nutrition"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.NUTRITION_DB_PASSWORD)},
+              notification: {user: $s["training-notification"].environment.SPRING_DATASOURCE_USERNAME, password_matches: ($s["training-notification"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.NOTIFICATION_DB_PASSWORD)},
+              saga: {user: $s["saga-orchestrator"].environment.SPRING_DATASOURCE_USERNAME, password_matches: ($s["saga-orchestrator"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.SAGA_DB_PASSWORD)},
+              recommendation: {user: $s["recommendation-service"].environment.SPRING_DATASOURCE_USERNAME, password_matches: ($s["recommendation-service"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.RECOMMENDATION_DB_PASSWORD)}
+            }'
+          jq -e '
+            .services as $s |
+            (($s.postgres.environment.TRAINING_DB_PASSWORD | type) == "string" and ($s.postgres.environment.TRAINING_DB_PASSWORD | length) > 0) and
+            (($s.postgres.environment.TRAINS_DB_PASSWORD | type) == "string" and ($s.postgres.environment.TRAINS_DB_PASSWORD | length) > 0) and
+            (($s.postgres.environment.NUTRITION_DB_PASSWORD | type) == "string" and ($s.postgres.environment.NUTRITION_DB_PASSWORD | length) > 0) and
+            (($s.postgres.environment.NOTIFICATION_DB_PASSWORD | type) == "string" and ($s.postgres.environment.NOTIFICATION_DB_PASSWORD | length) > 0) and
+            (($s.postgres.environment.SAGA_DB_PASSWORD | type) == "string" and ($s.postgres.environment.SAGA_DB_PASSWORD | length) > 0) and
+            (($s.postgres.environment.RECOMMENDATION_DB_PASSWORD | type) == "string" and ($s.postgres.environment.RECOMMENDATION_DB_PASSWORD | length) > 0) and
+            $s["training-service"].environment.SPRING_DATASOURCE_USERNAME == "training_app" and
+            $s["training-service"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.TRAINING_DB_PASSWORD and
+            $s["trains-service"].environment.DB_USERNAME == "trains_app" and
+            $s["trains-service"].environment.DB_PASSWORD == $s.postgres.environment.TRAINS_DB_PASSWORD and
+            $s["training-nutrition"].environment.SPRING_DATASOURCE_USERNAME == "nutrition_app" and
+            $s["training-nutrition"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.NUTRITION_DB_PASSWORD and
+            $s["training-notification"].environment.SPRING_DATASOURCE_USERNAME == "notification_app" and
+            $s["training-notification"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.NOTIFICATION_DB_PASSWORD and
+            $s["saga-orchestrator"].environment.SPRING_DATASOURCE_USERNAME == "saga_app" and
+            $s["saga-orchestrator"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.SAGA_DB_PASSWORD and
+            $s["recommendation-service"].environment.SPRING_DATASOURCE_USERNAME == "recommendation_app" and
+            $s["recommendation-service"].environment.SPRING_DATASOURCE_PASSWORD == $s.postgres.environment.RECOMMENDATION_DB_PASSWORD
+          ' "$RUNNER_TEMP/eureka-e2e-compose.json"
           echo "PostgreSQL app roles, passwords, and service datasource identities are consistent"
           if docker network inspect "${E2E_PROJECT_NAME}_default" >/dev/null 2>&1; then
             echo "The unique E2E network already exists; refusing to reuse it." >&2
