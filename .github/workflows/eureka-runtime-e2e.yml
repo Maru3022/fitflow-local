@@ -516,6 +516,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          trap 'status=$?; printf "::error file=%s,line=%s::runtime orchestration failed (exit %s)\\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
           compose=(docker compose -f compose.eureka-e2e.yaml)
           observability=(docker compose --project-name "$OBSERVABILITY_PROJECT_NAME" \
             -f integration/recommendation-service/docker-compose.observability.yml)
@@ -523,9 +524,31 @@ jobs:
           cleanup() {
             result=$?
             if [ "$result" -ne 0 ]; then
-              echo "Isolated runtime failed; sanitized application logs follow:"
-              "${compose[@]}" ps --all || true
-              "${compose[@]}" logs --no-color --tail 50 || true
+              diagnostics="$RUNNER_TEMP/eureka-runtime-diagnostics"
+              mkdir -p "$diagnostics"
+              echo "Isolated runtime failed; collecting bounded per-service logs for the artifact."
+              "${compose[@]}" ps --all > "$diagnostics/compose-ps.txt" 2>&1 || true
+              "${observability[@]}" ps --all > "$diagnostics/observability-ps.txt" 2>&1 || true
+              for service in postgres redis kafka elasticsearch eureka-server jaeger otel-collector training-service trains-service recommendation-service training-nutrition training-notification saga-orchestrator api-gateway frontend; do
+                "${compose[@]}" logs --no-color --tail 80 "$service" 2>&1 | tail -c 150000 > "$diagnostics/$service.log" || true
+              done
+              for service in loki prometheus promtail grafana; do
+                "${observability[@]}" logs --no-color --tail 80 "$service" 2>&1 | tail -c 150000 > "$diagnostics/observability-$service.log" || true
+              done
+              python3 - "$diagnostics" <<'PY'
+import os
+import sys
+from pathlib import Path
+root = Path(sys.argv[1])
+secrets = [os.environ.get(name, "") for name in ("E2E_POSTGRES_PASSWORD", "E2E_JWT_SECRET", "E2E_INTERNAL_GATEWAY_SECRET", "E2E_OPENAI_API_KEY", "GRAFANA_ADMIN_PASSWORD", "E2E_JWT_TOKEN")]
+for path in root.iterdir():
+    if path.is_file():
+        content = path.read_text(errors="replace")
+        for secret in secrets:
+            if secret:
+                content = content.replace(secret, "[REDACTED]")
+        path.write_text(content)
+PY
             fi
             "${observability[@]}" down --remove-orphans --volumes --timeout 5 || true
             "${compose[@]}" down --remove-orphans --volumes --timeout 5 || true
@@ -648,10 +671,18 @@ jobs:
           jwt=$(cat "$RUNNER_TEMP/e2e.jwt")
           echo "::add-mask::$jwt"
           export E2E_JWT_TOKEN="$jwt"
+          echo "::group::Observability runtime verification"
           bash ./scripts/verify-observability-runtime.sh
+          echo "::endgroup::"
+          echo "::group::Integrated application verification"
           bash ./scripts/verify-integrated-runtime.sh
+          echo "::endgroup::"
+          echo "::group::Dependency outage and recovery verification"
           bash ./scripts/verify-reliability-runtime.sh
+          echo "::endgroup::"
+          echo "::group::Security acceptance verification"
           bash ./scripts/verify-security-acceptance.sh
+          echo "::endgroup::"
 
           wait_for_up_route /api/v1/exercises
           training_status=$(curl --silent --output "$RUNNER_TEMP/training-response.json" \
@@ -708,3 +739,11 @@ jobs:
             down --remove-orphans --volumes --timeout 5
           docker compose -f compose.eureka-e2e.yaml down --remove-orphans --volumes --timeout 5
 
+      - name: Upload bounded Eureka runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eureka-runtime-diagnostics
+          path: ${{ runner.temp }}/eureka-runtime-diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
