@@ -64,4 +64,4 @@ jobs:
               --scanners vuln \
               --severity CRITICAL,HIGH \
               --exit-code 1 \
-              fitflow/toxiproxy:2.13.0-go1.27.3
+              fitflow/toxiproxy:2.13.0-go1.27.5
