@@ -1,9 +1,9 @@
 name: CI
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/scan-first-party-images]
   push:
-    branches: [main]
+    branches: [main, feat/temporal-dev-clean]
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
