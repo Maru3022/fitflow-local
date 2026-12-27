@@ -101,8 +101,8 @@
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "security/replace-jjwt-with-nimbus",
-      "sha": "b9d7ba164dcd5aa112115b47a0fd325b4f6c1635",
+      "branch": "main",
+      "sha": "311a5711a818df1a9793edb264bd2fb5899a5d98",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
