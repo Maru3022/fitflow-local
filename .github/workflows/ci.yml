@@ -69,11 +69,11 @@ jobs:
         env:
           SMOKE_PROJECT_NAME: fitflow-smoke-0123456789ab
           FITFLOW_NETWORK_NAME: fitflow-smoke-0123456789ab_default
-          FITFLOW_EUREKA_CONTEXT: ../Eureka-server
-          FITFLOW_GATEWAY_CONTEXT: ../API_Gateway
-          FITFLOW_TRAINING_CONTEXT: ../Training-Servive
-          FITFLOW_TRAINS_CONTEXT: ../Trains-Service
-          FITFLOW_SHARED_DOCKERFILE: ../fitflow-local/Dockerfile
+          FITFLOW_EUREKA_CONTEXT: .
+          FITFLOW_GATEWAY_CONTEXT: .
+          FITFLOW_TRAINING_CONTEXT: .
+          FITFLOW_TRAINS_CONTEXT: .
+          FITFLOW_SHARED_DOCKERFILE: Dockerfile
         run: docker compose --env-file .env.smoke.example -f compose.yaml -f compose.smoke.yaml config --quiet
       - name: Initialize isolated PostgreSQL with least-privilege roles
         run: docker compose -f compose.yaml up -d --wait --wait-timeout 120 postgres
