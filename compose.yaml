@@ -412,6 +412,9 @@
         },
         "mailpit": {
           "condition": "service_started"
+        },
+        "kafka-init": {
+          "condition": "service_completed_successfully"
         }
       },
       "healthcheck": {
@@ -472,6 +475,9 @@
         },
         "otel-collector": {
           "condition": "service_healthy"
+        },
+        "kafka-init": {
+          "condition": "service_completed_successfully"
         }
       },
       "healthcheck": {
@@ -632,6 +638,20 @@
         "retries": 12,
         "start_period": "10s"
       }
+    },
+    "kafka-init": {
+      "image": "apache/kafka:3.9.1",
+      "entrypoint": [
+        "/bin/sh",
+        "-c"
+      ],
+      "command": "set -eu; for topic in saga.notification.send saga.notification.send.DLT saga.notification.send.REPLAY saga.notification.response saga.notification.compensate saga-notification-command saga-notification-response user.created training-events training-topic; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic \"$topic\" --partitions 3 --replication-factor 1; done",
+      "depends_on": {
+        "kafka": {
+          "condition": "service_healthy"
+        }
+      },
+      "restart": "no"
     }
   }
 }
