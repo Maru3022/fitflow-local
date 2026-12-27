@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'status=$?; printf "::error file=%s,line=%s::script command failed (exit %s)\\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
 
 : "${E2E_JWT_TOKEN:?missing smoke JWT}"
 : "${E2E_INTERNAL_GATEWAY_SECRET:?missing internal gateway secret}"
