@@ -12,9 +12,16 @@ RUN set -eux; \
       file="${artifact}-${version}.jar"; \
       url="https://repo.maven.apache.org/maven2/${group_path}/${artifact}/${version}/${file}"; \
       curl -fsSL "$url" -o "$workdir/$file"; \
-      curl -fsSL "$url.sha256" -o "$workdir/$file.sha256"; \
-      expected="$(awk '{print $1}' "$workdir/$file.sha256")"; \
-      printf '%s  %s\n' "$expected" "$workdir/$file" | sha256sum -c -; \
+      if curl -fsSL "$url.sha256" -o "$workdir/$file.checksum"; then \
+        checksum_tool=sha256sum; \
+      elif curl -fsSL "$url.sha512" -o "$workdir/$file.checksum"; then \
+        checksum_tool=sha512sum; \
+      else \
+        curl -fsSL "$url.sha1" -o "$workdir/$file.checksum"; \
+        checksum_tool=sha1sum; \
+      fi; \
+      expected="$(awk '{print $1}' "$workdir/$file.checksum")"; \
+      printf '%s  %s\n' "$expected" "$workdir/$file" | "$checksum_tool" -c -; \
     }; \
     fetch_maven org/apache/kafka kafka-clients 4.4.0; \
     fetch_maven at/yawk/lz4 lz4-java 1.11.4; \
