@@ -249,9 +249,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
-      - name: Pull pinned runtime images
+      - name: Build hardened PostgreSQL image and pull runtime images
+        shell: bash
         run: |
-          docker build --pull --file debezium/postgres.Dockerfile --tag fitflow/debezium-postgres:16-alpine-hardened .
+          set -euo pipefail
+          test -f "$GITHUB_WORKSPACE/debezium/postgres.Dockerfile"
+          docker build --pull \
+            --file "$GITHUB_WORKSPACE/debezium/postgres.Dockerfile" \
+            --tag fitflow/debezium-postgres:16-alpine-hardened \
+            "$GITHUB_WORKSPACE"
+          docker run --rm fitflow/debezium-postgres:16-alpine-hardened postgres --version
           docker pull apache/kafka:3.9.1
           docker pull debezium/connect:3.0.0.Final
       - name: Scan PostgreSQL image for HIGH and CRITICAL vulnerabilities
