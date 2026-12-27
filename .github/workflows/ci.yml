@@ -746,6 +746,7 @@ jobs:
               "role": "ATHLETE",
               "type": "access",
               "iat": now,
+              "nbf": now - 1,
               "exp": now + 600,
           }
           payload = encode(json.dumps(claims, separators=(",", ":")).encode())
