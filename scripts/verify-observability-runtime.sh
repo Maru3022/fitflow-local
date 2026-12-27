@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+trap 'status=$?; printf "::error file=%s,line=%s::script command failed (exit %s)\\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
 
 : "${E2E_PROJECT_NAME:?missing isolated FitFlow project name}"
 : "${OBSERVABILITY_PROJECT_NAME:?missing isolated observability project name}"
