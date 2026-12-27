@@ -100,9 +100,14 @@ for job in api-gateway training-service trains-service recommendation-service ot
 done
 
 dashboard_promql='up{job=~"api-gateway|training-service|trains-service|recommendation-service"}'
-if ! prometheus_query 'jvm_memory_used_bytes{area="heap"}' |
+if ! prometheus_query 'jvm_memory_used_bytes{area="heap",job="api-gateway"}' |
   jq -e '.status == "success" and (.data.result | length > 0)' >/dev/null; then
-  echo "Prometheus has no JVM heap samples from application services" >&2
+  echo "Prometheus has no JVM heap samples from API Gateway" >&2
+  exit 1
+fi
+if ! prometheus_query 'jvm_memory_used_bytes{area="heap",job=~"training-service|trains-service|recommendation-service"}' |
+  jq -e '.status == "success" and (.data.result | length > 0)' >/dev/null; then
+  echo "Prometheus has no JVM heap samples from the backend application services" >&2
   exit 1
 fi
 if ! prometheus_query 'otelcol_process_uptime' |
@@ -144,9 +149,14 @@ if [ "$training_error_status" != "404" ]; then
 fi
 echo "Traced Gateway requests completed; trace_id=$trace_id"
 
-if ! prometheus_query 'http_server_requests_seconds_count' |
+if ! prometheus_query 'http_server_requests_seconds_count{job="api-gateway"}' |
   jq -e '.status == "success" and (.data.result | length > 0)' >/dev/null; then
-  echo "Prometheus has no application HTTP request metrics after live requests" >&2
+  echo "Prometheus has no live HTTP request metrics from API Gateway" >&2
+  exit 1
+fi
+if ! prometheus_query 'http_server_requests_seconds_count{job=~"training-service|trains-service"}' |
+  jq -e '.status == "success" and (.data.result | length > 0)' >/dev/null; then
+  echo "Prometheus has no live HTTP request metrics from the backend services" >&2
   exit 1
 fi
 
