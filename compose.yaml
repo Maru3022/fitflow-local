@@ -104,7 +104,7 @@
       ]
     },
     "otel-collector": {
-      "image": "otel/opentelemetry-collector-contrib:0.167.0",
+      "image": "fitflow/otel-collector:0.166.0-patched",
       "command": [
         "--config=/etc/otelcol-contrib/config.yaml"
       ],
@@ -121,6 +121,10 @@
         "jaeger": {
           "condition": "service_started"
         }
+      },
+      "build": {
+        "context": ".",
+        "dockerfile": "OTelCollector.Dockerfile"
       }
     },
     "eureka-server": {
