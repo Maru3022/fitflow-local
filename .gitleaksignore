@@ -24,3 +24,13 @@ ea530bcf143437fb0f822534c54a982698742bd0:.github/workflows/k6-smoke.yml:generic-
 # Verified Gateway commit pins in k6 workflow history; these are revision identifiers, not credentials.
 baba8c19ec71c0b0cdd678601bf5b1f245ca1ce3:.github/workflows/k6-otel-load.yml:generic-api-key:25
 1cd97d75d30d74d7a60f24a3fcbeec24ff02904b:.github/workflows/k6-smoke.yml:generic-api-key:37
+# Verified GitHub Actions checkout pins are immutable 40-character commit identifiers, not credentials.
+bc150509c50adc39be60fe9d550873ac7bc6de79:.github/workflows/ci.yml:generic-api-key:25
+# Verified CI placeholder strings are non-secret test fixtures, not usable credentials.
+d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-key:19
+d873c48552aff7635b47e2ff6f9b8742d13b7471:.github/workflows/ci.yml:generic-api-key:20
+a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:23
+a70bc03f74346d71e0d0e2ef4dcfbb1eeeb99e05:.github/workflows/ci.yml:generic-api-key:24
+# Verified legacy Toxiproxy CI placeholder strings are non-secret test fixtures.
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:9
+707d77856811f7da9d69d2ac6c10e7f2039bb33e:toxiproxy/smoke-test.ps1:generic-api-key:10

@@ -163,6 +163,8 @@
         "SPRING_DATA_REDIS_PORT": "6379",
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus",
         "MANAGEMENT_SERVER_PORT": "8081",
         "MANAGEMENT_ZIPKIN_TRACING_ENDPOINT": "http://zipkin:9411/api/v2/spans",
         "JWT_ISSUER": "fitflow",
@@ -410,6 +412,9 @@
         },
         "mailpit": {
           "condition": "service_started"
+        },
+        "kafka-init": {
+          "condition": "service_completed_successfully"
         }
       },
       "healthcheck": {
@@ -470,6 +475,9 @@
         },
         "otel-collector": {
           "condition": "service_healthy"
+        },
+        "kafka-init": {
+          "condition": "service_completed_successfully"
         }
       },
       "healthcheck": {
@@ -559,7 +567,7 @@
         }
       },
       "ports": [
-        "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-5173}:80"
+        "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-5173}:8080"
       ],
       "depends_on": {
         "api-gateway": {
@@ -573,7 +581,7 @@
         "start_period": "20s",
         "test": [
           "CMD-SHELL",
-          "wget -q -O /dev/null http://127.0.0.1/"
+          "wget -q -O /dev/null http://127.0.0.1:8080/healthz"
         ]
       }
     },
@@ -630,6 +638,20 @@
         "retries": 12,
         "start_period": "10s"
       }
+    },
+    "kafka-init": {
+      "image": "apache/kafka:3.9.1",
+      "entrypoint": [
+        "/bin/sh",
+        "-c"
+      ],
+      "command": "set -eu; for topic in saga.notification.send saga.notification.send.DLT saga.notification.send.REPLAY saga.notification.response saga.notification.compensate saga-notification-command saga-notification-response user.created training-events training-topic; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic \"$topic\" --partitions 3 --replication-factor 1; done",
+      "depends_on": {
+        "kafka": {
+          "condition": "service_healthy"
+        }
+      },
+      "restart": "no"
     }
   }
 }

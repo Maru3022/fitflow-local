@@ -32,3 +32,6 @@ RUN set -eux; \
     find /kafka -type f \( -name 'kafka-clients-*.jar' -o -name 'lz4-java-*.jar' -o -name 'snappy-java-*.jar' -o -name 'netty-common-*.jar' -o -name 'netty-buffer-*.jar' -o -name 'netty-transport-*.jar' -o -name 'netty-resolver-*.jar' -o -name 'netty-codec-*.jar' -o -name 'netty-handler-*.jar' -o -name 'netty-codec-http-*.jar' -o -name 'netty-codec-http2-*.jar' -o -name 'netty-resolver-dns-*.jar' -o -name 'netty-transport-native-unix-common-*.jar' \) -delete; \
     install -m 0644 "$workdir"/*.jar /kafka/libs/; \
     rm -rf "$workdir"
+
+# Run Kafka Connect without root privileges.
+USER 1001:1001

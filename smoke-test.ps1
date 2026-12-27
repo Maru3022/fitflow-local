@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
-$baseUrl = 'http://localhost:8075/api/v1'
+$hostAddress = if ($env:FITFLOW_HOST) { $env:FITFLOW_HOST } else { '127.0.0.1' }
+$baseUrl = "http://$hostAddress`:8075/api/v1"
 $suffix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -13,13 +14,22 @@ if (Test-Path -LiteralPath $envFile) {
 }
 if ($env:APP_PORT) { $appPort = $env:APP_PORT }
 
-try {
-    $health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
-} catch {
-    throw 'FitFlow is not running. Run .\start.ps1 successfully before the smoke test.'
+$composeArgs = @()
+if ($env:E2E_PROJECT_NAME) {
+    $composeArgs += @('--project-name', $env:E2E_PROJECT_NAME)
 }
-if ($health.status -ne 'UP') { throw 'API Gateway is not healthy' }
-$frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" -TimeoutSec 10
+
+$healthJson = & docker compose @composeArgs exec -T api-gateway wget -q -O - 'http://localhost:8081/actuator/health/liveness'
+if ($LASTEXITCODE -ne 0) {
+    throw 'API Gateway liveness check failed inside api-gateway on management port 8081.'
+}
+try {
+    $health = $healthJson | ConvertFrom-Json -ErrorAction Stop
+} catch {
+    throw "API Gateway returned an invalid liveness response: $($_.Exception.Message)"
+}
+if ($health.status -ne 'UP') { throw "API Gateway liveness status is '$($health.status)', expected 'UP'." }
+$frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://$hostAddress`:$appPort" -TimeoutSec 10
 if ($frontend.StatusCode -ne 200) { throw 'Frontend is not available' }
 
 function Invoke-FitFlowJson {
@@ -51,11 +61,35 @@ $auth = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/auth/register" -Body @{
 }
 $headers = @{ Authorization = "Bearer $($auth.accessToken)" }
 
-Write-Host '2/7 Profile'
+Write-Host '2/8 Saga notification delivery'
+$targetEmail = "smoke_$suffix@example.com"
+$mailDeadline = (Get-Date).AddSeconds(90)
+$notification = $null
+do {
+    try {
+        $mailbox = Invoke-RestMethod -Uri "http://$hostAddress`:8025/api/v1/messages?limit=100" -TimeoutSec 5
+        $notification = $mailbox.messages |
+            Where-Object {
+                $recipientAddresses = @($_.To | ForEach-Object { $_.Address })
+                $recipientAddresses -contains $targetEmail
+            } |
+            Select-Object -First 1
+    } catch {
+        $notification = $null
+    }
+
+    if (-not $notification) { Start-Sleep -Seconds 2 }
+} while (-not $notification -and (Get-Date) -lt $mailDeadline)
+
+if (-not $notification) {
+    throw "Saga notification was not delivered to Mailpit for $targetEmail"
+}
+
+Write-Host '3/8 Profile'
 $me = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/users/me" -Headers $headers
 if ($me.id -ne $auth.user.id) { throw 'Profile identity does not match JWT identity' }
 
-Write-Host '3/7 Training'
+Write-Host '4/8 Training'
 $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers $headers -Body @{
     training_date = (Get-Date).ToString('yyyy-MM-dd')
     training_name = 'Smoke Test Workout'
@@ -63,11 +97,11 @@ $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers
     sets = @()
 }
 
-Write-Host '4/7 Recommendations'
+Write-Host '5/8 Recommendations'
 $null = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/tips" -Headers $headers
 $advice = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/advice" -Headers $headers
 
-Write-Host '5/7 Nutrition'
+Write-Host '6/8 Nutrition'
 $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $headers -Body @{
     foodName = 'Smoke Test Meal'
     calories = 420
@@ -79,7 +113,7 @@ $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $head
 $meals = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/meal-logs" -Headers $headers
 if (-not ($meals | Where-Object { $_.id -eq $meal.id })) { throw 'Meal log was not persisted' }
 
-Write-Host '6/7 Community post'
+Write-Host '7/8 Community post'
 $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers -Body @{
     authorDisplayName = $me.fullName
     text = 'FitFlow integration smoke post'
@@ -89,7 +123,7 @@ $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers 
     visibility = 'PUBLIC'
 }
 
-Write-Host '7/7 Personalized feed'
+Write-Host '8/8 Personalized feed'
 $feed = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/feed/personalized?page=0&size=20" -Headers $headers
 
 [pscustomobject]@{

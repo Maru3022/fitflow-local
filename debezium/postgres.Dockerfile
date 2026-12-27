@@ -10,3 +10,6 @@ RUN set -eux; \
     rm -f /usr/local/bin/gosu; \
     sed -i 's/gosu/su-exec/g' /usr/local/bin/docker-entrypoint.sh; \
     ! grep -q gosu /usr/local/bin/docker-entrypoint.sh
+
+# The official PostgreSQL entrypoint can initialize the pre-owned data directory as postgres.
+USER postgres
