@@ -4,8 +4,12 @@ on:
   pull_request:
     branches: [main, feat/block5-product-e2e-security]
   push:
-    branches: [main, fix/full-compose-smoke-resource-budget, security/fitflow-runtime-clean]
+    branches: [main, fix/full-compose-smoke-resource-budget]
   workflow_dispatch:
+
+concurrency:
+  group: full-compose-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
