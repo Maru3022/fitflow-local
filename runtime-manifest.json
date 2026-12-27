@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "main",
-      "sha": "8ffde3629596b4946dac888bcaa7b72657db8505",
+      "sha": "ac0588019eac07d58cebbdd2c50454ef9c063b3f",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration"
     }
@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "main",
-      "sha": "311a5711a818df1a9793edb264bd2fb5899a5d98",
+      "sha": "c2cdef97320e3d2325e0c0c6c07253ae5a70ce62",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -236,7 +236,7 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "094dacd77c7ff393aacfab3b6f36c632491df3d0"
+      "sha": "f6e6c09201f40aa998425b54f194883e209c8178"
     },
     {
       "service": "training-notification",
@@ -244,7 +244,7 @@
     },
     {
       "service": "saga-orchestrator",
-      "sha": "0b14fe4530c75ff63a6dbed4e849a5770c304a76"
+      "sha": "1085c20d4126af23bc65bb43c6980d8d2ae1e779"
     }
   ]
 }
