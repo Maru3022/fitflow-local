@@ -239,3 +239,28 @@ jobs:
               --severity CRITICAL,HIGH \
               --exit-code 1 \
               fitflow/toxiproxy:2.13.0-go1.27.5
+
+  debezium-image-security:
+    name: Debezium runtime image security
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Pull pinned runtime images
+        run: |
+          docker pull postgres:16-alpine
+          docker pull apache/kafka:3.9.1
+          docker pull debezium/connect:3.0.0.Final
+      - name: Scan PostgreSQL image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
+            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 postgres:16-alpine
+      - name: Scan Kafka image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
+            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 apache/kafka:3.9.1
+      - name: Scan Debezium Connect image for HIGH and CRITICAL vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
+            --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 debezium/connect:3.0.0.Final
