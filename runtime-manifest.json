@@ -101,8 +101,8 @@
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "main",
-      "sha": "a23651aac4ca2283abec06f34e42c8af66c6979c",
+      "branch": "fix/bootstrap-missing-user-training-tables",
+      "sha": "b212e5634f389fa6983da17f17a550113b7f7071",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
