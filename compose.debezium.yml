@@ -27,7 +27,7 @@ services:
       retries: 20
 
   debezium-kafka:
-    image: fitflow/debezium-kafka-native:4.4.0-patched
+    image: fitflow/debezium-kafka-native:4.3.1-patched
     build:
       context: .
       dockerfile: debezium/kafka-native.Dockerfile
@@ -50,7 +50,7 @@ services:
       retries: 30
 
   debezium-connect:
-    image: quay.io/debezium/connect:3.8.0.Final
+    image: quay.io/debezium/connect:3.7.1.Final
     depends_on:
       debezium-postgres:
         condition: service_healthy
