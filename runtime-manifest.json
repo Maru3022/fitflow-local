@@ -116,7 +116,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "main",
-      "sha": "59f674d146625d8ae9c3007a7743e30455b1c899",
+      "sha": "7aa4cbc089c057e36c9fac289a2a60b38dcf0162",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -236,15 +236,15 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "019f78d036ebbeb9a257dc76a7ce4e0472929344"
+      "sha": "61e60de309d149a113335c07afd92da69bbd0139"
     },
     {
       "service": "training-notification",
-      "sha": "4a494934e81bda7708a24da7546dba69eb4a7fc8"
+      "sha": "d1c87f22e9d09c38abc6ab0b21a6b9b33c53fb1b"
     },
     {
       "service": "saga-orchestrator",
-      "sha": "286769146f19a8e086f391ccee14434a905c85a1"
+      "sha": "ba58576f032ffc0e8c031aefad8d9f610a0cae9d"
     }
   ]
 }
