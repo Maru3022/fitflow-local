@@ -236,3 +236,17 @@ Smoke test выполняет последовательный сценарий 
 <p align="center">
   <sub>fitflow-local · build the stack · wait for health · verify the user journey</sub>
 </p>
+
+## 📊 Локальный мониторинг и алёрты
+
+Локальный runtime включает Prometheus, Alertmanager и Grafana. После запуска доступны:
+
+- Prometheus: http://localhost:9090
+- Alertmanager: http://localhost:9093
+- Grafana: http://localhost:3000
+
+Учётные данные Grafana задаются в `.env`. `start.ps1` генерирует случайный `GRAFANA_ADMIN_PASSWORD`, если значение не задано. Prometheus собирает метрики Gateway, Training, Trains и Recommendation; остальные сервисы пока контролируются через health checks и tracing, а не через Prometheus exporter.
+
+Начальные правила оповещают о недоступности scrape target API Gateway, повышенной доле HTTP 5xx и p95 latency. Локальные уведомления отправляются в Mailpit и доступны в http://localhost:8025.
+
+Это локальная observability-конфигурация, а не готовый production receiver. Перед серверным развёртыванием нужно заменить Mailpit на реальный SMTP/webhook receiver, настроить защищённый доступ к Grafana/Prometheus/Alertmanager и добавить отдельные правила под Kafka lag, DLT, Outbox/Saga backlog, БД и Redis.
