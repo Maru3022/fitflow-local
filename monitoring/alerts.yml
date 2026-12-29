@@ -11,6 +11,15 @@ groups:
           summary: "FitFlow API Gateway metrics endpoint is unavailable"
           description: "Prometheus cannot scrape the API Gateway management endpoint for at least 2 minutes."
 
+      - alert: FitFlowServiceMetricsUnavailable
+        expr: up{job=~"eureka-server|api-gateway|training-service|trains-service|training-nutrition|training-notification|saga-orchestrator|recommendation-service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "A FitFlow backend metrics endpoint is unavailable"
+          description: "Prometheus cannot scrape {{ $labels.job }} for at least 2 minutes."
+
       - alert: FitFlowGatewayHigh5xxRate
         expr: |
           (
