@@ -232,7 +232,8 @@
         "JWT_ISSUER": "fitflow",
         "JWT_ACCESS_AUDIENCE": "fitflow-api",
         "JWT_REFRESH_AUDIENCE": "fitflow-auth",
-        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -286,7 +287,8 @@
         "SERVER_PORT": "8035",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
-        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -518,7 +520,9 @@
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "MANAGEMENT_OTLP_TRACING_ENDPOINT": "http://otel-collector:4318/v1/traces",
-        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0"
+        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "volumes": [
         "media-data:/data/uploads"
