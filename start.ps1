@@ -58,6 +58,7 @@ function Ensure-LocalSecret {
 
 Ensure-LocalSecret -Name 'JWT_SECRET'
 Ensure-LocalSecret -Name 'INTERNAL_GATEWAY_SECRET'
+Ensure-LocalSecret -Name 'GRAFANA_ADMIN_PASSWORD'
 
 $previousErrorActionPreference = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
