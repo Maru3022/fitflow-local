@@ -1,0 +1,41 @@
+groups:
+  - name: fitflow-platform
+    rules:
+      - alert: FitFlowGatewayMetricsUnavailable
+        expr: up{job="api-gateway"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: api-gateway
+        annotations:
+          summary: "FitFlow API Gateway metrics endpoint is unavailable"
+          description: "Prometheus cannot scrape the API Gateway management endpoint for at least 2 minutes."
+
+      - alert: FitFlowGatewayHigh5xxRate
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="api-gateway",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_server_requests_seconds_count{job="api-gateway"}[5m])), 1)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "API Gateway 5xx rate is above 5%"
+          description: "More than 5% of observed HTTP requests returned 5xx responses for 5 minutes."
+
+      - alert: FitFlowGatewayHighP95Latency
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_server_requests_seconds_bucket{job="api-gateway"}[5m]))
+          ) > 1.5
+        for: 10m
+        labels:
+          severity: warning
+          service: api-gateway
+        annotations:
+          summary: "API Gateway p95 latency is above 1.5 seconds"
+          description: "The p95 HTTP server request latency exceeded 1.5 seconds for 10 minutes."
