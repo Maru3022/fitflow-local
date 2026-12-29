@@ -26,6 +26,26 @@ scrape_configs:
     static_configs:
       - targets: ["recommendation-service:8026"]
 
+  - job_name: eureka-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["eureka-server:8761"]
+
+  - job_name: training-nutrition
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["training-nutrition:8083"]
+
+  - job_name: training-notification
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["training-notification:8086"]
+
+  - job_name: saga-orchestrator
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["saga-orchestrator:8090"]
+
   - job_name: prometheus
     static_configs:
       - targets: ["prometheus:9090"]
