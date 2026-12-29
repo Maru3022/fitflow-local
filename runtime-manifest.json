@@ -74,7 +74,7 @@
       "service": "eureka-server",
       "repository": "https://github.com/Maru3022/Eureka-server",
       "branch": "feat/boot4-eureka-compatible",
-      "sha": "7d39a84c0b3e96b37711b3ec3886780b0ac4e255",
+      "sha": "d386ae62afe3e0251ea436652c035b391c8e7615",
       "contextVariable": "FITFLOW_EUREKA_CONTEXT",
       "contextDirectory": "Eureka-server-spring-boot-4-migration",
       "image": "${SMOKE_PROJECT_NAME}-eureka-server",
@@ -240,7 +240,7 @@
     },
     {
       "service": "training-notification",
-      "sha": "d1c87f22e9d09c38abc6ab0b21a6b9b33c53fb1b"
+      "sha": "78e7a22c1bc138264eed865957e35f97b9c6e63b"
     },
     {
       "service": "saga-orchestrator",
