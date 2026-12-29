@@ -128,7 +128,9 @@
         "EUREKA_SERVER_URL": "http://eureka-server:8761/eureka/",
         "SPRING_DATA_REDIS_PORT": "6379",
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -336,7 +338,9 @@
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
         "SERVER_PORT": "8083",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -395,7 +399,9 @@
         "SERVER_PORT": "8086",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH": "false",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -458,7 +464,9 @@
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "SAGA_TOPIC_USER_CREATED": "user.created",
         "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://otel-collector:4318/v1/traces",
-        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0"
+        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
