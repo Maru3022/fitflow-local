@@ -144,7 +144,7 @@ FitFlow/
 
 Скрипт:
 - создаёт .env из .env.example, если файл отсутствует;
-- генерирует локальные JWT и internal gateway secrets, если оставлены placeholder-значения;
+- генерирует случайные локальные JWT, internal gateway, PostgreSQL, SMTP placeholder и Grafana secrets, если значения пустые или оставлены placeholder-значения;
 - ограничивает параллельную сборку по умолчанию;
 - выполняет docker compose up --build --wait;
 - ждёт health checks;
