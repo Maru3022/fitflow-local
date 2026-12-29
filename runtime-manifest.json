@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "fix/training-service-gateway-trust-20261229",
-      "sha": "04834315d3545447fc631d419852858b4445c18b",
+      "sha": "485a492ad0ae8e616e494c50e55112f37cb4a593",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
