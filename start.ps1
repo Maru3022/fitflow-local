@@ -58,6 +58,14 @@ function Ensure-LocalSecret {
 
 Ensure-LocalSecret -Name 'JWT_SECRET'
 Ensure-LocalSecret -Name 'INTERNAL_GATEWAY_SECRET'
+Ensure-LocalSecret -Name 'POSTGRES_PASSWORD'
+Ensure-LocalSecret -Name 'TRAINING_DB_PASSWORD'
+Ensure-LocalSecret -Name 'TRAINS_DB_PASSWORD'
+Ensure-LocalSecret -Name 'NUTRITION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'NOTIFICATION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'SAGA_DB_PASSWORD'
+Ensure-LocalSecret -Name 'RECOMMENDATION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'SPRING_MAIL_PASSWORD'
 Ensure-LocalSecret -Name 'GRAFANA_ADMIN_PASSWORD'
 
 $previousErrorActionPreference = $ErrorActionPreference
