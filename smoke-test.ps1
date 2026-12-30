@@ -132,7 +132,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Saga Orchestrator Prometheus endpoint is not available inside saga-orchestrator.'
 }
 if ($sagaMetricsContent -notmatch '(?m)^saga_outbox_events_pending(?:\{|\s)' -or
-    $sagaMetrics.Content -notmatch '(?m)^saga_outbox_events_failed(?:\{|\s)') {
+    $sagaMetricsContent -notmatch '(?m)^saga_outbox_events_failed(?:\{|\s)') {
     throw 'Saga Outbox backlog metrics are not exposed by the Saga Orchestrator.'
 }
 
