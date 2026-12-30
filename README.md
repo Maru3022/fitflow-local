@@ -154,9 +154,9 @@ FitFlow/
 
 Скрипт:
 - создаёт .env из .env.example, если файл отсутствует;
-- генерирует случайные локальные JWT, internal gateway, PostgreSQL, SMTP placeholder и Grafana secrets, если значения пустые или оставлены placeholder-значения;
+- генерирует случайные локальные JWT, internal gateway, PostgreSQL, SMTP placeholder, Grafana и PostgreSQL exporter secrets, если значения пустые или оставлены placeholder-значения;
 - ограничивает параллельную сборку по умолчанию;
-- выполняет docker compose up --build --wait;
+- запускает Compose с `compose.runtime-limits.yaml`, выполняет `docker compose up --build --wait` и применяет memory limits к сервисам;
 - ждёт health checks;
 - проверяет Gateway и frontend после старта.
 
@@ -180,7 +180,8 @@ Smoke test выполняет последовательный сценарий 
 6. Создание и чтение meal log.
 7. Создание community post.
 8. Получение персональной ленты.
-9. Проверка Prometheus: все восемь backend scrape targets доступны, alert rules загружены, Grafana отвечает на health check.
+9. Проверка Saga Outbox: Prometheus metrics endpoint экспортирует pending/failed counters.
+10. Проверка Prometheus: все восемь backend и три infrastructure scrape targets доступны, alert rules загружены, Grafana отвечает на health check.
 
 Скрипт использует динамический тестовый username/email, чтобы повторные локальные запуски не зависели от одного фиксированного пользователя.
 
@@ -206,7 +207,7 @@ Smoke test выполняет последовательный сценарий 
 
 ## 🔐 Переменные окружения и безопасность
 
-Шаблон конфигурации находится в [.env.example](.env.example). При первом запуске `start.ps1` создаёт `.env` и генерирует случайные значения для пустых или placeholder-значений JWT, internal gateway, PostgreSQL, SMTP placeholder и Grafana secrets. Для каждого микросервиса используется отдельный пароль БД.
+Шаблон конфигурации находится в [.env.example](.env.example). При первом запуске `start.ps1` создаёт `.env` и генерирует случайные значения для пустых или placeholder-значений JWT, internal gateway, PostgreSQL, SMTP placeholder, Grafana и PostgreSQL exporter secrets. Для каждого микросервиса используется отдельный пароль БД.
 
 | Переменная | Назначение |
 |---|---|
@@ -216,6 +217,7 @@ Smoke test выполняет последовательный сценарий 
 | `*_DB_PASSWORD` | Отдельные пароли БД для Training, Trains, Nutrition, Notification, Saga и Recommendation |
 | SPRING_MAIL_PASSWORD | Обязательное локальное значение Spring Mail; Mailpit не требует SMTP auth |
 | GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD | Локальная учётная запись Grafana; пароль генерируется при запуске |
+| POSTGRES_EXPORTER_PASSWORD | Отдельный пароль read-only роли `postgres_exporter` с членством в `pg_monitor` |
 | OPENAI_API_KEY | Необязательный ключ AI-интеграции; без него AI-пояснения могут быть отключены |
 | APP_BIND_ADDRESS | Адрес привязки frontend; по умолчанию 127.0.0.1 |
 | APP_PORT | Порт frontend; по умолчанию 5173 |
@@ -261,8 +263,8 @@ Smoke test выполняет последовательный сценарий 
 - Alertmanager: http://localhost:9093
 - Grafana: http://localhost:3000
 
-Учётные данные Grafana задаются в `.env`. `start.ps1` генерирует случайный `GRAFANA_ADMIN_PASSWORD`, если значение не задано. Prometheus собирает метрики API Gateway, Eureka и всех шести бизнес/coordination-сервисов, а также собственные метрики Prometheus. Для этого management endpoint `/actuator/prometheus` включён в Compose runtime. Grafana использует provisioned Prometheus datasource и dashboard.
+Учётные данные Grafana задаются в `.env`. `start.ps1` генерирует случайный `GRAFANA_ADMIN_PASSWORD`, если значение не задано. Prometheus собирает метрики API Gateway, Eureka и всех шести бизнес/coordination-сервисов, PostgreSQL, Redis и Kafka, а также собственные метрики Prometheus. Для PostgreSQL используется отдельная роль `postgres_exporter` с `pg_monitor`, а не суперпользователь; Redis и Kafka доступны экспортёрам только внутри Compose network. Saga Orchestrator публикует gauges `saga_outbox_events_pending` и `saga_outbox_events_failed`. Для Spring-сервисов management endpoint `/actuator/prometheus` включён в Compose runtime. Grafana использует provisioned Prometheus datasource и dashboard.
 
-Начальные правила оповещают о недоступности scrape targets backend-сервисов, повышенной доле HTTP 5xx и p95 latency API Gateway. Правило 5xx считает долю ошибок корректно и при низком потоке запросов. Локальные уведомления отправляются в Mailpit и доступны в http://localhost:8025.
+Правила оповещают о недоступности backend и infrastructure scrape targets, недоступности PostgreSQL/Redis, повышенной доле HTTP 5xx и p95 latency API Gateway, Kafka consumer lag, растущем Saga Outbox backlog и событиях Outbox, исчерпавших retry limit. Локальные уведомления отправляются в Mailpit и доступны в http://localhost:8025.
 
-Это локальная observability-конфигурация, а не готовый production receiver. Перед серверным развёртыванием нужно заменить Mailpit на реальный SMTP/webhook receiver, настроить защищённый доступ к Grafana/Prometheus/Alertmanager и добавить отдельные правила под Kafka lag, DLT, Outbox/Saga backlog, БД и Redis.
+Это локальная observability-конфигурация, а не готовый production receiver. DLT-specific backlog alert пока не включён: Kafka exporter показывает offsets и consumer lag, но без настроенного DLT consumer group нельзя корректно вычислить количество необработанных DLT-сообщений. Перед серверным развёртыванием нужно заменить Mailpit на реальный SMTP/webhook receiver, настроить защищённый доступ к Grafana/Prometheus/Alertmanager и проверить thresholds по фактической нагрузке.
