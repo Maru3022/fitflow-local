@@ -784,7 +784,7 @@
         "-ec"
       ],
       "command": [
-        "printf '%s\\n' \"SELECT format('CREATE ROLE postgres_exporter LOGIN PASSWORD %L', :'exporter_password') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres_exporter')\" '\\\\gexec' \"ALTER ROLE postgres_exporter WITH LOGIN PASSWORD :'exporter_password';\" 'GRANT pg_monitor TO postgres_exporter;' | PGPASSWORD=\"$${POSTGRES_PASSWORD}\" psql -h postgres -U fitflow -d postgres -v ON_ERROR_STOP=1 -v exporter_password=\"$${POSTGRES_EXPORTER_PASSWORD}\""
+        "printf '%s\\n' \"SELECT format('CREATE ROLE postgres_exporter LOGIN PASSWORD %L', :'exporter_password') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'postgres_exporter')\" '\\gexec' \"ALTER ROLE postgres_exporter WITH LOGIN PASSWORD :'exporter_password';\" 'GRANT pg_monitor TO postgres_exporter;' | PGPASSWORD=\"$${POSTGRES_PASSWORD}\" psql -h postgres -U fitflow -d postgres -v ON_ERROR_STOP=1 -v exporter_password=\"$${POSTGRES_EXPORTER_PASSWORD}\""
       ],
       "environment": {
         "POSTGRES_PASSWORD": "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}",
