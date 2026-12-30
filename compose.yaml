@@ -2,7 +2,9 @@
   "volumes": {
     "postgres-data": {},
     "elastic-data": {},
-    "media-data": {}
+    "media-data": {},
+    "prometheus-data": {},
+    "grafana-data": {}
   },
   "name": "fitflow-local",
   "services": {
@@ -126,7 +128,9 @@
         "EUREKA_SERVER_URL": "http://eureka-server:8761/eureka/",
         "SPRING_DATA_REDIS_PORT": "6379",
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -230,7 +234,8 @@
         "JWT_ISSUER": "fitflow",
         "JWT_ACCESS_AUDIENCE": "fitflow-api",
         "JWT_REFRESH_AUDIENCE": "fitflow-auth",
-        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -279,12 +284,14 @@
         "SPRING_DATA_REDIS_PORT": "6379",
         "SPRING_DATA_REDIS_HOST": "redis",
         "SPRING_DOCKER_COMPOSE_ENABLED": "false",
+        "SPRING_FLYWAY_ENABLED": "true",
         "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE": "2",
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
         "SERVER_PORT": "8035",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
-        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -332,7 +339,9 @@
         "EUREKA_CLIENT_SERVICEURL_DEFAULTZONE": "http://eureka-server:8761/eureka/",
         "SERVER_PORT": "8083",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -391,7 +400,9 @@
         "SERVER_PORT": "8086",
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH": "false",
-        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true"
+        "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -454,7 +465,9 @@
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "SAGA_TOPIC_USER_CREATED": "user.created",
         "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT": "http://otel-collector:4318/v1/traces",
-        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0"
+        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "build": {
         "dockerfile": "../fitflow-local/Dockerfile",
@@ -516,7 +529,9 @@
         "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE": "15",
         "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED": "true",
         "MANAGEMENT_OTLP_TRACING_ENDPOINT": "http://otel-collector:4318/v1/traces",
-        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0"
+        "MANAGEMENT_TRACING_SAMPLING_PROBABILITY": "1.0",
+        "MANAGEMENT_ENDPOINT_PROMETHEUS_ENABLED": "true",
+        "MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE": "health,info,metrics,prometheus"
       },
       "volumes": [
         "media-data:/data/uploads"
@@ -642,16 +657,116 @@
     "kafka-init": {
       "image": "apache/kafka:3.9.1",
       "entrypoint": [
-        "/bin/sh",
-        "-c"
+        "/bin/sh"
       ],
-      "command": "set -eu; for topic in saga.notification.send saga.notification.send.DLT saga.notification.send.REPLAY saga.notification.response saga.notification.compensate saga-notification-command saga-notification-response user.created training-events training-topic; do /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic \"$topic\" --partitions 3 --replication-factor 1; done",
+      "command": [
+        "-ec",
+        "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga.notification.send --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga.notification.send.DLT --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga.notification.send.REPLAY --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga.notification.response --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga.notification.compensate --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga-notification-command --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic saga-notification-response --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic user.created --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic training-events --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic training-topic --partitions 3 --replication-factor 1 && /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list"
+      ],
       "depends_on": {
         "kafka": {
           "condition": "service_healthy"
         }
       },
       "restart": "no"
+    },
+    "prometheus": {
+      "image": "prom/prometheus:v3.10.0",
+      "command": [
+        "--config.file=/etc/prometheus/prometheus.yml",
+        "--storage.tsdb.path=/prometheus",
+        "--storage.tsdb.retention.time=15d",
+        "--web.enable-lifecycle"
+      ],
+      "ports": [
+        "127.0.0.1:9090:9090"
+      ],
+      "volumes": [
+        "./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro",
+        "./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro",
+        "prometheus-data:/prometheus"
+      ],
+      "depends_on": {
+        "api-gateway": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://localhost:9090/-/healthy"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 10
+      }
+    },
+    "alertmanager": {
+      "image": "prom/alertmanager:v0.31.1",
+      "command": [
+        "--config.file=/etc/alertmanager/alertmanager.yml",
+        "--storage.path=/alertmanager"
+      ],
+      "ports": [
+        "127.0.0.1:9093:9093"
+      ],
+      "volumes": [
+        "./monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro"
+      ],
+      "depends_on": {
+        "mailpit": {
+          "condition": "service_started"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://localhost:9093/-/healthy"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 10
+      }
+    },
+    "grafana": {
+      "image": "grafana/grafana:12.4.0",
+      "environment": {
+        "GF_SECURITY_ADMIN_USER": "${GRAFANA_ADMIN_USER:-fitflow-admin}",
+        "GF_SECURITY_ADMIN_PASSWORD": "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}",
+        "GF_USERS_ALLOW_SIGN_UP": "false",
+        "GF_AUTH_ANONYMOUS_ENABLED": "false"
+      },
+      "ports": [
+        "127.0.0.1:3000:3000"
+      ],
+      "volumes": [
+        "grafana-data:/var/lib/grafana",
+        "./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro",
+        "./monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro",
+        "./monitoring/fitflow-overview.json:/var/lib/grafana/dashboards/fitflow-overview.json:ro"
+      ],
+      "depends_on": {
+        "prometheus": {
+          "condition": "service_healthy"
+        }
+      },
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://localhost:3000/api/health"
+        ],
+        "interval": "15s",
+        "timeout": "5s",
+        "retries": 10
+      }
     }
   }
 }

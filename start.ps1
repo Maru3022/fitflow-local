@@ -58,6 +58,15 @@ function Ensure-LocalSecret {
 
 Ensure-LocalSecret -Name 'JWT_SECRET'
 Ensure-LocalSecret -Name 'INTERNAL_GATEWAY_SECRET'
+Ensure-LocalSecret -Name 'POSTGRES_PASSWORD'
+Ensure-LocalSecret -Name 'TRAINING_DB_PASSWORD'
+Ensure-LocalSecret -Name 'TRAINS_DB_PASSWORD'
+Ensure-LocalSecret -Name 'NUTRITION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'NOTIFICATION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'SAGA_DB_PASSWORD'
+Ensure-LocalSecret -Name 'RECOMMENDATION_DB_PASSWORD'
+Ensure-LocalSecret -Name 'SPRING_MAIL_PASSWORD'
+Ensure-LocalSecret -Name 'GRAFANA_ADMIN_PASSWORD'
 
 $previousErrorActionPreference = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -77,7 +86,7 @@ if (-not $env:COMPOSE_PARALLEL_LIMIT) {
 docker compose -f compose.yaml up --build --wait --wait-timeout 480
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start FitFlow.' }
 
-$health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
+$health = Invoke-RestMethod -Uri 'http://localhost:8081/actuator/health' -TimeoutSec 10
 if ($health.status -ne 'UP') { throw 'The API Gateway is not healthy after Compose startup.' }
 
 $appPort = '5173'
@@ -88,5 +97,6 @@ $frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" 
 if ($frontend.StatusCode -ne 200) { throw 'The frontend is not available after Compose startup.' }
 
 Write-Host "FitFlow is ready: http://localhost:$appPort" -ForegroundColor Green
-Write-Host 'Mail: http://localhost:8025 | Traces: http://localhost:9411'
+Write-Host 'Mail: http://localhost:8025 | Zipkin: http://localhost:9411 | Jaeger: http://localhost:16686'
+Write-Host 'Prometheus: http://localhost:9090 | Alertmanager: http://localhost:9093 | Grafana: http://localhost:3000'
 

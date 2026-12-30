@@ -152,7 +152,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD SPRING_MAIL_PASSWORD; do
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD SPRING_MAIL_PASSWORD GRAFANA_ADMIN_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
@@ -164,7 +164,7 @@ jobs:
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml config --quiet
 
-      - name: Build all 16 service images sequentially with bounded retry
+      - name: Build all Compose service images sequentially with bounded retry
         working-directory: fitflow-local
         shell: bash
         run: |
@@ -194,10 +194,12 @@ jobs:
             -f compose.yaml -f compose.runtime-limits.yaml \
             up --no-build --detach --wait --wait-timeout 900
 
+          expected_services="$(docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml config --services | wc -l | tr -d '[:space:]')"
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
-            | jq -s -e '
-                length == 18
+            | jq -s -e --argjson expected "$expected_services" '
+                length == $expected
                 and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init")
                   then .State == "exited" and .ExitCode == 0
                   else .State == "running" and (.Health == "" or .Health == "healthy")

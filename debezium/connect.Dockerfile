@@ -7,17 +7,18 @@ ENV DEBEZIUM_VERSION=3.8.0.Final POSTGRES_MD5=26d695bfbc49d683ceece6b82983845d
 RUN set -eux; \
     docker-maven-download debezium postgres "$DEBEZIUM_VERSION" "$POSTGRES_MD5"; \
     workdir="$(mktemp -d)"; \
+    curl_retry() { curl -fsSL --retry 6 --retry-delay 2 --retry-max-time 120 "$@"; }; \
     fetch_maven() { \
       group_path="$1"; artifact="$2"; version="$3"; \
       file="${artifact}-${version}.jar"; \
       url="https://repo.maven.apache.org/maven2/${group_path}/${artifact}/${version}/${file}"; \
-      curl -fsSL "$url" -o "$workdir/$file"; \
-      if curl -fsSL "$url.sha256" -o "$workdir/$file.checksum"; then \
+      curl_retry "$url" -o "$workdir/$file"; \
+      if curl_retry "$url.sha256" -o "$workdir/$file.checksum"; then \
         checksum_tool=sha256sum; \
-      elif curl -fsSL "$url.sha512" -o "$workdir/$file.checksum"; then \
+      elif curl_retry "$url.sha512" -o "$workdir/$file.checksum"; then \
         checksum_tool=sha512sum; \
       else \
-        curl -fsSL "$url.sha1" -o "$workdir/$file.checksum"; \
+        curl_retry "$url.sha1" -o "$workdir/$file.checksum"; \
         checksum_tool=sha1sum; \
       fi; \
       expected="$(awk '{print $1}' "$workdir/$file.checksum")"; \

@@ -10,7 +10,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9.1-231F20?logo=apachekafka)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis)
-![Elasticsearch](https://img.shields.io/badge/Elasticsearch-8-005571?logo=elasticsearch)
+![Elasticsearch](https://img.shields.io/badge/Elasticsearch-9.2.5-005571?logo=elasticsearch)
 ![PowerShell](https://img.shields.io/badge/PowerShell-scripts-5391FE?logo=powershell)
 
 </div>
@@ -36,7 +36,7 @@
 
 ## 🧱 Что запускается
 
-Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. Всего в конфигурации 15 сервисов: 6 инфраструктурных компонентов, 8 backend/coordination сервисов и frontend.
+Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. В текущей конфигурации 21 сервис, включая одноразовый `kafka-init` для создания Kafka topics и компоненты мониторинга.
 
 | Слой | Compose service | Роль |
 |---|---|---|
@@ -45,7 +45,12 @@ Compose-файл объединяет инфраструктуру, backend-се
 | Search | elasticsearch | Поиск |
 | Messaging | kafka | Событийная шина |
 | Mail testing | mailpit | Локальная проверка email |
-| Tracing | zipkin | Приём distributed traces |
+| Tracing | zipkin | Приём Zipkin traces |
+| Tracing | jaeger | Хранение и просмотр OTLP traces |
+| Tracing | otel-collector | Приём и маршрутизация OTLP traces |
+| Monitoring | prometheus | Сбор метрик и вычисление alert rules |
+| Monitoring | alertmanager | Группировка и доставка уведомлений |
+| Monitoring | grafana | Дашборды и визуализация метрик |
 | Discovery | eureka-server | Service registry |
 | Edge | api-gateway | HTTP entrypoint |
 | Business | training-service | Тренировки и упражнения |
@@ -55,6 +60,7 @@ Compose-файл объединяет инфраструктуру, backend-се
 | Coordination | saga-orchestrator | Saga workflows |
 | Business | recommendation-service | Лента и рекомендации |
 | UI | frontend | React frontend |
+| Initialization | kafka-init | Однократное создание обязательных Kafka topics перед запуском consumers |
 
 ### Важное про каталоги
 
@@ -100,9 +106,13 @@ flowchart TB
 |---|---|
 | Frontend | http://localhost:5173 |
 | API Gateway | http://localhost:8075 |
-| API Gateway health | http://localhost:8075/actuator/health |
+| API Gateway management / health / metrics | http://localhost:8081/actuator/health |
 | Mailpit UI | http://localhost:8025 |
 | Zipkin UI | http://localhost:9411 |
+| Jaeger UI | http://localhost:16686 |
+| Prometheus | http://localhost:9090 |
+| Alertmanager | http://localhost:9093 |
+| Grafana | http://localhost:3000 |
 
 Остальные инфраструктурные сервисы используются внутри Compose network и не обязаны публиковать порты на хост.
 
@@ -144,7 +154,7 @@ FitFlow/
 
 Скрипт:
 - создаёт .env из .env.example, если файл отсутствует;
-- генерирует локальные JWT и internal gateway secrets, если оставлены placeholder-значения;
+- генерирует случайные локальные JWT, internal gateway, PostgreSQL, SMTP placeholder и Grafana secrets, если значения пустые или оставлены placeholder-значения;
 - ограничивает параллельную сборку по умолчанию;
 - выполняет docker compose up --build --wait;
 - ждёт health checks;
@@ -163,12 +173,14 @@ FitFlow/
 Smoke test выполняет последовательный сценарий через Gateway и проверяет основные интеграционные контракты:
 
 1. Регистрация пользователя.
-2. Получение профиля текущего пользователя.
-3. Создание тренировки.
-4. Получение советов и персональной рекомендации.
-5. Создание и чтение meal log.
-6. Создание community post.
-7. Получение персональной ленты.
+2. Проверка доставки Saga notification в Mailpit.
+3. Получение профиля текущего пользователя.
+4. Создание тренировки.
+5. Получение советов и персональной рекомендации.
+6. Создание и чтение meal log.
+7. Создание community post.
+8. Получение персональной ленты.
+9. Проверка Prometheus: все восемь backend scrape targets доступны, alert rules загружены, Grafana отвечает на health check.
 
 Скрипт использует динамический тестовый username/email, чтобы повторные локальные запуски не зависели от одного фиксированного пользователя.
 
@@ -194,12 +206,16 @@ Smoke test выполняет последовательный сценарий 
 
 ## 🔐 Переменные окружения и безопасность
 
-Шаблон конфигурации находится в [.env.example](.env.example). При первом запуске start.ps1 создаёт .env и генерирует случайные значения для JWT_SECRET и INTERNAL_GATEWAY_SECRET, если видит placeholder.
+Шаблон конфигурации находится в [.env.example](.env.example). При первом запуске `start.ps1` создаёт `.env` и генерирует случайные значения для пустых или placeholder-значений JWT, internal gateway, PostgreSQL, SMTP placeholder и Grafana secrets. Для каждого микросервиса используется отдельный пароль БД.
 
 | Переменная | Назначение |
 |---|---|
 | JWT_SECRET | Локальная подпись JWT |
 | INTERNAL_GATEWAY_SECRET | Отдельный секрет внутреннего доверия между компонентами |
+| POSTGRES_PASSWORD | Пароль административного пользователя локального PostgreSQL |
+| `*_DB_PASSWORD` | Отдельные пароли БД для Training, Trains, Nutrition, Notification, Saga и Recommendation |
+| SPRING_MAIL_PASSWORD | Обязательное локальное значение Spring Mail; Mailpit не требует SMTP auth |
+| GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD | Локальная учётная запись Grafana; пароль генерируется при запуске |
 | OPENAI_API_KEY | Необязательный ключ AI-интеграции; без него AI-пояснения могут быть отключены |
 | APP_BIND_ADDRESS | Адрес привязки frontend; по умолчанию 127.0.0.1 |
 | APP_PORT | Порт frontend; по умолчанию 5173 |
@@ -236,3 +252,17 @@ Smoke test выполняет последовательный сценарий 
 <p align="center">
   <sub>fitflow-local · build the stack · wait for health · verify the user journey</sub>
 </p>
+
+## 📊 Локальный мониторинг и алёрты
+
+Локальный runtime включает Prometheus, Alertmanager и Grafana. После запуска доступны:
+
+- Prometheus: http://localhost:9090
+- Alertmanager: http://localhost:9093
+- Grafana: http://localhost:3000
+
+Учётные данные Grafana задаются в `.env`. `start.ps1` генерирует случайный `GRAFANA_ADMIN_PASSWORD`, если значение не задано. Prometheus собирает метрики API Gateway, Eureka и всех шести бизнес/coordination-сервисов, а также собственные метрики Prometheus. Для этого management endpoint `/actuator/prometheus` включён в Compose runtime. Grafana использует provisioned Prometheus datasource и dashboard.
+
+Начальные правила оповещают о недоступности scrape targets backend-сервисов, повышенной доле HTTP 5xx и p95 latency API Gateway. Правило 5xx считает долю ошибок корректно и при низком потоке запросов. Локальные уведомления отправляются в Mailpit и доступны в http://localhost:8025.
+
+Это локальная observability-конфигурация, а не готовый production receiver. Перед серверным развёртыванием нужно заменить Mailpit на реальный SMTP/webhook receiver, настроить защищённый доступ к Grafana/Prometheus/Alertmanager и добавить отдельные правила под Kafka lag, DLT, Outbox/Saga backlog, БД и Redis.

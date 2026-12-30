@@ -63,6 +63,22 @@ jobs:
           done
       - name: Validate Compose model
         run: docker compose -f compose.yaml config --quiet
+      - name: Validate Prometheus and Alertmanager configuration and alert rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 test rules /etc/prometheus/alerts.test.yml
+          docker run --rm --entrypoint=/bin/amtool \
+            -v "$PWD/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+            prom/alertmanager:v0.31.1 check-config /etc/alertmanager/alertmanager.yml
       - name: Validate Temporal Compose overlay
         run: docker compose -f compose.temporal.yml config --quiet
       - name: Validate Temporal development overlay
@@ -194,7 +210,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD TOXIPROXY_AUTH_TOKEN SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD GRAFANA_ADMIN_PASSWORD TOXIPROXY_AUTH_TOKEN SPRING_MAIL_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
@@ -230,13 +246,13 @@ jobs:
             -Dfitflow.otel.collector.endpoint=http://127.0.0.1:4318/v1/traces \
             -Dfitflow.otel.jaeger.endpoint=http://127.0.0.1:16686 test
       - name: Scan patched Collector image for HIGH and CRITICAL vulnerabilities
-        if: always()
+        if: success()
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
             --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 \
             fitflow/otel-collector:0.166.0-patched
       - name: Scan Jaeger image for HIGH and CRITICAL vulnerabilities
-        if: always()
+        if: success()
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.69.2 image \
             --image-src docker --scanners vuln --severity CRITICAL,HIGH --exit-code 1 \
