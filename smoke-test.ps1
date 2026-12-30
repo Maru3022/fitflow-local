@@ -199,7 +199,8 @@ $expectedRules = @(
     'FitFlowKafkaExporterUnavailable',
     'FitFlowKafkaConsumerLagHigh',
     'FitFlowSagaOutboxPendingHigh',
-    'FitFlowSagaOutboxEventsFailed'
+    'FitFlowSagaOutboxEventsFailed',
+    'FitFlowKafkaDeadLetterMessages'
 )
 $missingRules = @($expectedRules | Where-Object { $_ -notin $ruleNames })
 if ($rules.status -ne 'success' -or $missingRules.Count -gt 0) {
