@@ -129,3 +129,17 @@ groups:
           summary: "Saga Outbox events exhausted retries"
           description: "One or more Saga Outbox events have exhausted their publishing retries."
 
+      - alert: FitFlowKafkaDeadLetterMessages
+        expr: |
+          sum by (topic) (
+            kafka_topic_partition_current_offset{job="kafka", topic=~".*\\.DLT$"}
+            - kafka_topic_partition_oldest_offset{job="kafka", topic=~".*\\.DLT$"}
+          ) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: kafka
+        annotations:
+          summary: "Kafka dead-letter topic contains messages"
+          description: "Dead-letter topic {{ $labels.topic }} contains retained messages requiring investigation."
+
