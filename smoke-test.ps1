@@ -126,7 +126,14 @@ $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers 
 Write-Host '8/9 Personalized feed'
 $feed = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/feed/personalized?page=0&size=20" -Headers $headers
 
-Write-Host '9/9 Monitoring targets and provisioned alert rules'
+Write-Host '9/10 Saga Outbox metrics'
+$sagaMetrics = Invoke-WebRequest -UseBasicParsing -Uri "http://$($hostAddress):8090/actuator/prometheus" -TimeoutSec 10
+if ($sagaMetrics.Content -notmatch '(?m)^saga_outbox_events_pending(?:\{|\s)' -or
+    $sagaMetrics.Content -notmatch '(?m)^saga_outbox_events_failed(?:\{|\s)') {
+    throw 'Saga Outbox backlog metrics are not exposed by the Saga Orchestrator.'
+}
+
+Write-Host '10/10 Monitoring targets and provisioned alert rules'
 $expectedJobs = @(
     'api-gateway',
     'eureka-server',
