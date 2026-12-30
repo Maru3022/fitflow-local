@@ -200,7 +200,7 @@ jobs:
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
             | jq -s -e --argjson expected "$expected_services" '
                 length == $expected
-                and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init")
+                and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init" or .Service == "postgres-exporter-init")
                   then .State == "exited" and .ExitCode == 0
                   else .State == "running" and (.Health == "" or .Health == "healthy")
                   end)
