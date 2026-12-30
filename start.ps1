@@ -86,7 +86,7 @@ if (-not $env:COMPOSE_PARALLEL_LIMIT) {
 docker compose -f compose.yaml up --build --wait --wait-timeout 480
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start FitFlow.' }
 
-$health = Invoke-RestMethod -Uri 'http://localhost:8075/actuator/health' -TimeoutSec 10
+$health = Invoke-RestMethod -Uri 'http://localhost:8081/actuator/health' -TimeoutSec 10
 if ($health.status -ne 'UP') { throw 'The API Gateway is not healthy after Compose startup.' }
 
 $appPort = '5173'
