@@ -35,6 +35,10 @@ tests:
         values: '1 0 0 0 0 0 0 0 0 0 0 0'
       - series: 'kafka_consumergroup_lag{job="kafka",consumergroup="fitflow-worker"}'
         values: '2000+0x12'
+      - series: 'kafka_topic_partition_current_offset{job="kafka",topic="saga.notification.send.DLT",partition="0"}'
+        values: '5+0x12'
+      - series: 'kafka_topic_partition_oldest_offset{job="kafka",topic="saga.notification.send.DLT",partition="0"}'
+        values: '2+0x12'
       - series: 'saga_outbox_events_pending{job="saga-orchestrator"}'
         values: '150+0x12'
       - series: 'saga_outbox_events_failed{job="saga-orchestrator"}'
@@ -123,4 +127,15 @@ tests:
             exp_annotations:
               summary: "Saga Outbox events exhausted retries"
               description: "One or more Saga Outbox events have exhausted their publishing retries."
+
+      - eval_time: 2m
+        alertname: FitFlowKafkaDeadLetterMessages
+        exp_alerts:
+          - exp_labels:
+              topic: saga.notification.send.DLT
+              severity: warning
+              service: kafka
+            exp_annotations:
+              summary: "Kafka dead-letter topic contains messages"
+              description: "Dead-letter topic saga.notification.send.DLT contains retained messages requiring investigation."
 
