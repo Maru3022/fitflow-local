@@ -135,7 +135,10 @@ $expectedJobs = @(
     'training-nutrition',
     'training-notification',
     'saga-orchestrator',
-    'recommendation-service'
+    'recommendation-service',
+    'postgres',
+    'redis',
+    'kafka'
 )
 $prometheusDeadline = (Get-Date).AddSeconds(90)
 $targetState = $null
@@ -181,7 +184,13 @@ $expectedRules = @(
     'FitFlowGatewayMetricsUnavailable',
     'FitFlowServiceMetricsUnavailable',
     'FitFlowGatewayHigh5xxRate',
-    'FitFlowGatewayHighP95Latency'
+    'FitFlowGatewayHighP95Latency',
+    'FitFlowPostgresExporterUnavailable',
+    'FitFlowPostgresDown',
+    'FitFlowRedisExporterUnavailable',
+    'FitFlowRedisDown',
+    'FitFlowKafkaExporterUnavailable',
+    'FitFlowKafkaConsumerLagHigh'
 )
 $missingRules = @($expectedRules | Where-Object { $_ -notin $ruleNames })
 if ($rules.status -ne 'success' -or $missingRules.Count -gt 0) {
