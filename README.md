@@ -106,7 +106,7 @@ flowchart TB
 |---|---|
 | Frontend | http://localhost:5173 |
 | API Gateway | http://localhost:8075 |
-| API Gateway health | http://localhost:8075/actuator/health |
+| API Gateway management / health / metrics | http://localhost:8081/actuator/health |
 | Mailpit UI | http://localhost:8025 |
 | Zipkin UI | http://localhost:9411 |
 | Jaeger UI | http://localhost:16686 |
