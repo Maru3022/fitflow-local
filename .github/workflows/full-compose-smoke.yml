@@ -152,7 +152,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD SPRING_MAIL_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+          for name in JWT_SECRET INTERNAL_GATEWAY_SECRET POSTGRES_PASSWORD TRAINING_DB_PASSWORD TRAINS_DB_PASSWORD NUTRITION_DB_PASSWORD NOTIFICATION_DB_PASSWORD SAGA_DB_PASSWORD RECOMMENDATION_DB_PASSWORD SPRING_MAIL_PASSWORD GRAFANA_ADMIN_PASSWORD POSTGRES_EXPORTER_PASSWORD; do
             value="$(openssl rand -hex 32)"
             echo "::add-mask::$value"
             printf '%s=%s\n' "$name" "$value" >> "$GITHUB_ENV"
@@ -200,7 +200,7 @@ jobs:
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
             | jq -s -e --argjson expected "$expected_services" '
                 length == $expected
-                and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init")
+                and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init" or .Service == "postgres-exporter-init")
                   then .State == "exited" and .ExitCode == 0
                   else .State == "running" and (.Health == "" or .Health == "healthy")
                   end)

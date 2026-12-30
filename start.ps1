@@ -67,6 +67,7 @@ Ensure-LocalSecret -Name 'SAGA_DB_PASSWORD'
 Ensure-LocalSecret -Name 'RECOMMENDATION_DB_PASSWORD'
 Ensure-LocalSecret -Name 'SPRING_MAIL_PASSWORD'
 Ensure-LocalSecret -Name 'GRAFANA_ADMIN_PASSWORD'
+Ensure-LocalSecret -Name 'POSTGRES_EXPORTER_PASSWORD'
 
 $previousErrorActionPreference = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
@@ -83,7 +84,7 @@ if (-not $env:COMPOSE_PARALLEL_LIMIT) {
     $env:COMPOSE_PARALLEL_LIMIT = '2'
 }
 
-docker compose -f compose.yaml up --build --wait --wait-timeout 480
+docker compose -f compose.yaml -f compose.runtime-limits.yaml up --build --wait --wait-timeout 480
 if ($LASTEXITCODE -ne 0) { throw 'Docker Compose could not start FitFlow.' }
 
 $health = Invoke-RestMethod -Uri 'http://localhost:8081/actuator/health' -TimeoutSec 10

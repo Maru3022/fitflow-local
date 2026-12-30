@@ -126,7 +126,18 @@ $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers 
 Write-Host '8/9 Personalized feed'
 $feed = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/feed/personalized?page=0&size=20" -Headers $headers
 
-Write-Host '9/9 Monitoring targets and provisioned alert rules'
+Write-Host '9/10 Saga Outbox metrics'
+$sagaMetricsLines = @(& docker compose @composeArgs exec -T saga-orchestrator wget -q -O - 'http://localhost:8090/actuator/prometheus')
+if ($LASTEXITCODE -ne 0) {
+    throw 'Saga Orchestrator Prometheus endpoint is not available inside saga-orchestrator.'
+}
+$sagaMetricsContent = $sagaMetricsLines -join "`n"
+if ($sagaMetricsContent -notmatch '(?m)^saga_outbox_events_pending(?:\{|\s)' -or
+    $sagaMetricsContent -notmatch '(?m)^saga_outbox_events_failed(?:\{|\s)') {
+    throw 'Saga Outbox backlog metrics are not exposed by the Saga Orchestrator.'
+}
+
+Write-Host '10/10 Monitoring targets and provisioned alert rules'
 $expectedJobs = @(
     'api-gateway',
     'eureka-server',
@@ -135,7 +146,10 @@ $expectedJobs = @(
     'training-nutrition',
     'training-notification',
     'saga-orchestrator',
-    'recommendation-service'
+    'recommendation-service',
+    'postgres',
+    'redis',
+    'kafka'
 )
 $prometheusDeadline = (Get-Date).AddSeconds(90)
 $targetState = $null
@@ -181,7 +195,16 @@ $expectedRules = @(
     'FitFlowGatewayMetricsUnavailable',
     'FitFlowServiceMetricsUnavailable',
     'FitFlowGatewayHigh5xxRate',
-    'FitFlowGatewayHighP95Latency'
+    'FitFlowGatewayHighP95Latency',
+    'FitFlowPostgresExporterUnavailable',
+    'FitFlowPostgresDown',
+    'FitFlowRedisExporterUnavailable',
+    'FitFlowRedisDown',
+    'FitFlowKafkaExporterUnavailable',
+    'FitFlowKafkaConsumerLagHigh',
+    'FitFlowSagaOutboxPendingHigh',
+    'FitFlowSagaOutboxEventsFailed',
+    'FitFlowKafkaDeadLetterMessages'
 )
 $missingRules = @($expectedRules | Where-Object { $_ -notin $ruleNames })
 if ($rules.status -ne 'success' -or $missingRules.Count -gt 0) {
