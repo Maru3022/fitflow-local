@@ -99,7 +99,6 @@ tests:
         exp_alerts:
           - exp_labels:
               job: kafka
-              job: kafka
               severity: warning
               service: kafka
               consumergroup: fitflow-worker
