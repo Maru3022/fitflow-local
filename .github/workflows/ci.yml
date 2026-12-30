@@ -63,6 +63,22 @@ jobs:
           done
       - name: Validate Compose model
         run: docker compose -f compose.yaml config --quiet
+      - name: Validate Prometheus and Alertmanager configuration and alert rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint=/bin/promtool \
+            -v "$PWD/monitoring:/etc/prometheus:ro" \
+            prom/prometheus:v3.10.0 test rules /etc/prometheus/alerts.test.yml
+          docker run --rm --entrypoint=/bin/amtool \
+            -v "$PWD/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro" \
+            prom/alertmanager:v0.31.1 check-config /etc/alertmanager/alertmanager.yml
       - name: Validate Temporal Compose overlay
         run: docker compose -f compose.temporal.yml config --quiet
       - name: Validate Temporal development overlay
