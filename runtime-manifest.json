@@ -246,7 +246,7 @@
     },
     {
       "service": "saga-orchestrator",
-      "sha": "ce679c5960fe0858dcf805013e797d39ecf6f2ab"
+      "sha": "b8cd811fdff0bd59740622f171e9ebb70610420b"
     }
   ]
 }
