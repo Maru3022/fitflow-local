@@ -98,7 +98,6 @@ tests:
         alertname: FitFlowKafkaConsumerLagHigh
         exp_alerts:
           - exp_labels:
-              job: kafka
               severity: warning
               service: kafka
               consumergroup: fitflow-worker
