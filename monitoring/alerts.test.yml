@@ -40,6 +40,7 @@ tests:
         alertname: FitFlowPostgresExporterUnavailable
         exp_alerts:
           - exp_labels:
+              job: postgres
               severity: critical
               service: postgres
             exp_annotations:
@@ -49,6 +50,7 @@ tests:
         alertname: FitFlowPostgresDown
         exp_alerts:
           - exp_labels:
+              job: postgres
               severity: critical
               service: postgres
             exp_annotations:
@@ -58,6 +60,7 @@ tests:
         alertname: FitFlowRedisExporterUnavailable
         exp_alerts:
           - exp_labels:
+              job: redis
               severity: critical
               service: redis
             exp_annotations:
@@ -67,6 +70,7 @@ tests:
         alertname: FitFlowRedisDown
         exp_alerts:
           - exp_labels:
+              job: redis
               severity: critical
               service: redis
             exp_annotations:
@@ -76,6 +80,7 @@ tests:
         alertname: FitFlowKafkaExporterUnavailable
         exp_alerts:
           - exp_labels:
+              job: kafka
               severity: critical
               service: kafka
             exp_annotations:
