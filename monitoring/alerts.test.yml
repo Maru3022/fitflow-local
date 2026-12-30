@@ -34,7 +34,7 @@ tests:
       - series: 'up{job="kafka"}'
         values: '1 0 0 0 0 0 0 0 0 0 0 0'
       - series: 'kafka_consumergroup_lag{job="kafka",consumergroup="fitflow-worker"}'
-        values: '0+200x12'
+        values: '2000+0x12'
     alert_rule_test:
       - eval_time: 3m
         alertname: FitFlowPostgresExporterUnavailable
