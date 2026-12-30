@@ -97,5 +97,6 @@ $frontend = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$appPort" 
 if ($frontend.StatusCode -ne 200) { throw 'The frontend is not available after Compose startup.' }
 
 Write-Host "FitFlow is ready: http://localhost:$appPort" -ForegroundColor Green
-Write-Host 'Mail: http://localhost:8025 | Traces: http://localhost:9411'
+Write-Host 'Mail: http://localhost:8025 | Zipkin: http://localhost:9411 | Jaeger: http://localhost:16686'
+Write-Host 'Prometheus: http://localhost:9090 | Alertmanager: http://localhost:9093 | Grafana: http://localhost:3000'
 
