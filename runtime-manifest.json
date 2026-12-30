@@ -236,7 +236,7 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "865e7c5b522eb8a064007bdf417279f1dcff9ee5"
+      "sha": "5c4d92339c5c3783da6f62d37c9e360ebec68cc8"
     },
     {
       "service": "training-notification",
