@@ -194,10 +194,12 @@ jobs:
             -f compose.yaml -f compose.runtime-limits.yaml \
             up --no-build --detach --wait --wait-timeout 900
 
+          expected_services="$(docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
+            -f compose.yaml -f compose.runtime-limits.yaml config --services | wc -l | tr -d '[:space:]')"
           docker compose --parallel 1 --project-name "$E2E_PROJECT_NAME" \
             -f compose.yaml -f compose.runtime-limits.yaml ps --all --format json \
-            | jq -s -e '
-                length == 18
+            | jq -s -e --argjson expected "$expected_services" '
+                length == $expected
                 and all(.[]; if (.Service == "media-volume-init" or .Service == "kafka-init")
                   then .State == "exited" and .ExitCode == 0
                   else .State == "running" and (.Health == "" or .Health == "healthy")
