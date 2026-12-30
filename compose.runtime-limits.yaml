@@ -39,4 +39,9 @@ services:
     mem_limit: 96m
   kafka-exporter:
     mem_limit: 192m
-
+  prometheus:
+    mem_limit: 384m
+  alertmanager:
+    mem_limit: 192m
+  grafana:
+    mem_limit: 384m
