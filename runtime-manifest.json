@@ -236,11 +236,13 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "5c4d92339c5c3783da6f62d37c9e360ebec68cc8"
+      "sha": "16852bf338b1b6d8037de127b075108fdd990973",
+      "branch": "fix/prometheus-registry-runtime-dependency-20261230"
     },
     {
       "service": "training-notification",
-      "sha": "c1e82a2a909011862ac79b2d55c3b62241badbc2"
+      "sha": "12eac99c9d7aeb4937e4477447a93efccb35b774",
+      "branch": "fix/prometheus-registry-runtime-dependency-20261230"
     },
     {
       "service": "saga-orchestrator",
