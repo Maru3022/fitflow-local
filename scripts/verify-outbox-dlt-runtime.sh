@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 trap 'status=$?; printf "::error file=%s,line=%s::Outbox DLT runtime check failed (exit %s)\n" "${BASH_SOURCE[0]}" "$LINENO" "$status"; exit "$status"' ERR
 
-compose=(docker compose -f compose.yaml -f compose.runtime-limits.yaml)
+compose=(docker compose --project-name "${E2E_PROJECT_NAME:?missing isolated Compose project name}" -f compose.yaml -f compose.runtime-limits.yaml)
 marker_prefix="fitflow-dlt-$(openssl rand -hex 6)"
 original_topic="fitflow.dlt.e2e.original"
 
@@ -108,7 +108,7 @@ notification_marker="${marker_prefix}-notification"
 notification_key="$notification_marker"
 notification_id="$(insert_outbox_row notification_db outbox "$notification_marker" "$notification_key")"
 test -n "$notification_id"
-wait_for_dlt notification_db outbox event_key "$notification_key" "$notification_key" Notification-Service
+wait_for_dlt notification_db outbox event_key "$notification_key" Notification-Service
 verify_dlt_message training.notification.outbox.DLT "$notification_marker" Notification-Service
 
 echo "All four service Outbox processors persisted DEAD_LETTER state and published their payloads to the configured Kafka DLT topics."
