@@ -137,3 +137,52 @@ tests:
               summary: "Kafka dead-letter topic contains messages"
               description: "Dead-letter topic saga.notification.send.DLT contains retained messages requiring investigation."
 
+  - interval: 1m
+    input_series:
+      - series: 'up{job="api-gateway"}'
+        values: '1 0 0 0 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: FitFlowGatewayMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: api-gateway
+              severity: critical
+              service: api-gateway
+            exp_annotations:
+              summary: "FitFlow API Gateway metrics endpoint is unavailable"
+              description: "Prometheus cannot scrape the API Gateway management endpoint for at least 2 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="training-service"}'
+        values: '1 0 0 0 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: FitFlowServiceMetricsUnavailable
+        exp_alerts:
+          - exp_labels:
+              job: training-service
+              severity: critical
+            exp_annotations:
+              summary: "A FitFlow backend metrics endpoint is unavailable"
+              description: "Prometheus cannot scrape training-service for at least 2 minutes."
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="api-gateway",le="1"}'
+        values: '0+10x12'
+      - series: 'http_server_requests_seconds_bucket{job="api-gateway",le="2"}'
+        values: '0+100x12'
+      - series: 'http_server_requests_seconds_bucket{job="api-gateway",le="+Inf"}'
+        values: '0+100x12'
+    alert_rule_test:
+      - eval_time: 11m
+        alertname: FitFlowGatewayHighP95Latency
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: api-gateway
+            exp_annotations:
+              summary: "API Gateway p95 latency is above 1.5 seconds"
+              description: "The p95 HTTP server request latency exceeded 1.5 seconds for 10 minutes."

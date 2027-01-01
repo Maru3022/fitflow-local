@@ -10,7 +10,7 @@
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
       "branch": "fix/recommendation-gateway-trust-20261229",
-      "sha": "c27a8e9b1d57c714fbd089c45846ee33f2a418c7",
+      "sha": "0b7f1d021d256098d8277b84ea126946288a9403",
       "directory": "..\\Recommendation-runtime-smoke",
       "purpose": "Pinned Recommendation-Service application and observability configuration; fixes authenticated post action argument order"
     }
@@ -88,7 +88,7 @@
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
       "branch": "fix/gateway-prometheus-scrape-20261229",
-      "sha": "068b87fc532e9a2bf966f389450de8df5a61792b",
+      "sha": "e50c17f23146ae39449492fb0283ef327cc9acc4",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -102,7 +102,7 @@
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
       "branch": "fix/training-service-gateway-trust-20261229",
-      "sha": "485a492ad0ae8e616e494c50e55112f37cb4a593",
+      "sha": "aa4453ca891069704a8f3bda240717d64c1f1a12",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -116,7 +116,7 @@
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
       "branch": "fix/production-safe-defaults-20261229",
-      "sha": "d0b232331906d7257d772172957aaa5a2237c928",
+      "sha": "2168517b568175e030dbb7de09485efeb7219a2b",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -236,17 +236,17 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "16852bf338b1b6d8037de127b075108fdd990973",
+      "sha": "e8f3ce40108d94a8ecf7fc914383a1222c544853",
       "branch": "fix/prometheus-registry-runtime-dependency-20261230"
     },
     {
       "service": "training-notification",
-      "sha": "12eac99c9d7aeb4937e4477447a93efccb35b774",
+      "sha": "931144be11633635fc30ea1ea1b2e55c6078ce05",
       "branch": "fix/prometheus-registry-runtime-dependency-20261230"
     },
     {
       "service": "saga-orchestrator",
-      "sha": "a41b65578418d59ac6628f88cf9816331f846445"
+      "sha": "b5a3f54c56a8f22340f908c85e9309e2e2b091be"
     }
   ]
 }
