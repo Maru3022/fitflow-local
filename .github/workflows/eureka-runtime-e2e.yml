@@ -411,6 +411,20 @@ jobs:
             --entrypoint /bin/sh \
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+      - name: Run Saga retry and compensation integration test
+        working-directory: integration/saga-orchestrator
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker run --rm \
+            --env HOME=/tmp \
+            --volume "$PWD:/workspace" \
+            --volume /var/run/docker.sock:/var/run/docker.sock \
+            --workdir /workspace \
+            maven:3.9.12-eclipse-temurin-21 \
+            mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 \
+              -Dmaven.repo.local=/tmp/m2 \
+              -Dit.test=SagaRedisCompensationRetryIT verify
       - name: Package pinned Training-Notification artifact for distroless image
         working-directory: integration/training-notification
         shell: bash
