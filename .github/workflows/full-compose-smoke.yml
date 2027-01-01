@@ -219,6 +219,85 @@ jobs:
         run: |
           set -Eeuo pipefail
           bash ./scripts/verify-outbox-dlt-runtime.sh
+      - name: Measure full-stack runtime resource envelope
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          report="$RUNNER_TEMP/fitflow-resource-envelope.txt"
+          python3 - "$E2E_PROJECT_NAME" "$report" <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          import time
+          from pathlib import Path
+
+          project, report = sys.argv[1:]
+          units = {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3}
+
+          def bytes_value(value):
+              match = re.fullmatch(r"([0-9.]+)\s*(B|KiB|MiB|GiB)", value.strip())
+              if not match:
+                  raise ValueError(f"Unrecognized Docker memory value: {value!r}")
+              return int(float(match.group(1)) * units[match.group(2)])
+
+          samples = []
+          for index in range(30):
+              mem_available = int(next(
+                  line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines()
+                  if line.startswith("MemAvailable:")
+              )) * 1024
+              docker_root = subprocess.check_output(
+                  ["docker", "info", "--format", "{{.DockerRootDir}}"], text=True
+              ).strip()
+              disk_available = int(subprocess.check_output(
+                  ["df", "-Pk", docker_root], text=True
+              ).splitlines()[1].split()[3]) * 1024
+              raw_stats = subprocess.check_output(
+                  ["docker", "stats", "--no-stream", "--format", "{{json .}}"], text=True
+              )
+              containers = []
+              for line in raw_stats.splitlines():
+                  if not line.strip():
+                      continue
+                  row = json.loads(line)
+                  if not row.get("Name", "").startswith(project):
+                      continue
+                  used = row["MemUsage"].split("/")[0].strip()
+                  containers.append((row["Name"], bytes_value(used)))
+              samples.append({
+                  "mem_available": mem_available,
+                  "docker_disk_available": disk_available,
+                  "container_memory_used": sum(value for _, value in containers),
+                  "containers": containers,
+              })
+              time.sleep(2)
+
+          min_available = min(sample["mem_available"] for sample in samples)
+          min_disk = min(sample["docker_disk_available"] for sample in samples)
+          max_container_used = max(sample["container_memory_used"] for sample in samples)
+          max_containers = max(samples, key=lambda sample: sample["container_memory_used"])["containers"]
+          required_headroom = max(2 * 1024**3, int(max_container_used * 0.20))
+          lines = [
+              "FitFlow hosted-runner runtime resource envelope (30 samples, 2s interval)",
+              f"Minimum host MemAvailable: {min_available / 1024**3:.2f} GiB",
+              f"Peak aggregate FitFlow container memory usage: {max_container_used / 1024**3:.2f} GiB",
+              f"Minimum Docker-root free disk: {min_disk / 1024**3:.2f} GiB",
+              f"Required free-memory headroom: {required_headroom / 1024**3:.2f} GiB",
+              "Peak container memory by service:",
+          ]
+          lines.extend(f"  {name}: {used / 1024**2:.1f} MiB" for name, used in sorted(max_containers))
+          Path(report).write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("## FitFlow measured runtime resource envelope\n\n")
+              summary.write("\n".join(f"- {line}" for line in lines[1:]) + "\n")
+          if min_available < required_headroom:
+              raise SystemExit("Insufficient measured host memory headroom for the running FitFlow stack.")
+          if min_disk < 8 * 1024**3:
+              raise SystemExit("Docker-root free disk fell below the 8 GiB post-build safety margin.")
+          PY
 
       - name: Capture sanitized Compose diagnostics
         if: failure()
@@ -255,6 +334,7 @@ jobs:
           path: |
             ${{ runner.temp }}/fitflow-compose-ps.txt
             ${{ runner.temp }}/fitflow-compose-logs.txt
+            ${{ runner.temp }}/fitflow-resource-envelope.txt
           if-no-files-found: ignore
           retention-days: 7
 
