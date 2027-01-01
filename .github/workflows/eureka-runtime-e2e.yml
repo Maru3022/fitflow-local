@@ -418,6 +418,7 @@ jobs:
           set -Eeuo pipefail
           docker run --rm \
             --user "$(id -u):$(id -g)" \
+            --group-add "$(stat -c '%g' /var/run/docker.sock)" \
             --env HOME=/tmp \
             --volume "$PWD:/workspace" \
             --volume /var/run/docker.sock:/var/run/docker.sock \
