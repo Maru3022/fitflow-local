@@ -52,6 +52,23 @@ function Invoke-FitFlowJson {
     Invoke-RestMethod @parameters
 }
 
+Write-Host '0/9 Kafka DLT topic initialization'
+$kafkaTopics = & docker compose @composeArgs exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+if ($LASTEXITCODE -ne 0) {
+    throw 'Kafka topic listing failed during the full-stack smoke test.'
+}
+$requiredDltTopics = @(
+    'saga.notification.send.DLT',
+    'training.outbox.DLT',
+    'trains.outbox.DLT',
+    'nutrition.outbox.DLT',
+    'training.notification.outbox.DLT'
+)
+$missingDltTopics = @($requiredDltTopics | Where-Object { $_ -notin $kafkaTopics })
+if ($missingDltTopics.Count -gt 0) {
+    throw "Kafka DLT topics were not initialized: $($missingDltTopics -join ', ')"
+}
+
 Write-Host '1/9 Registration'
 $auth = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/auth/register" -Body @{
     username = "smoke_$suffix"
