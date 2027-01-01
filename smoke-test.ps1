@@ -52,7 +52,7 @@ function Invoke-FitFlowJson {
     Invoke-RestMethod @parameters
 }
 
-Write-Host '9/10 Kafka DLT topic initialization'
+Write-Host '1/10 Kafka DLT topic initialization'
 $kafkaTopics = & docker compose @composeArgs exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
 if ($LASTEXITCODE -ne 0) {
     throw 'Kafka topic listing failed during the full-stack smoke test.'
