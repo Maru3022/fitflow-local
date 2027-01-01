@@ -145,29 +145,46 @@
       "image": "docker.elastic.co/elasticsearch/elasticsearch:9.2.5"
     },
     {
+      "service": "mailpit",
+      "image": "axllent/mailpit:v1.20"
+    },
+    {
+      "service": "zipkin",
+      "image": "openzipkin/zipkin:3.4"
+    },
+    {
       "service": "jaeger",
       "image": "fitflow-jaeger:2.23.0-local",
       "buildContext": "FitFlow repository root"
     },
     {
       "service": "otel-collector",
-      "image": "fitflow/otel-collector:0.166.0-patched"
-    },
-    {
-      "service": "loki",
-      "image": "grafana/loki:2.9.8"
-    },
-    {
-      "service": "promtail",
-      "image": "grafana/promtail:2.9.8"
+      "image": "fitflow/otel-collector:0.166.0-patched",
+      "buildContext": "FitFlow repository root"
     },
     {
       "service": "prometheus",
-      "image": "prom/prometheus:v2.53.0"
+      "image": "prom/prometheus:v3.10.0"
+    },
+    {
+      "service": "alertmanager",
+      "image": "prom/alertmanager:v0.31.1"
     },
     {
       "service": "grafana",
-      "image": "grafana/grafana:11.0.0"
+      "image": "grafana/grafana:12.4.0"
+    },
+    {
+      "service": "postgres-exporter",
+      "image": "prometheuscommunity/postgres-exporter:v0.21.1"
+    },
+    {
+      "service": "redis-exporter",
+      "image": "oliver006/redis_exporter:v1.101.1"
+    },
+    {
+      "service": "kafka-exporter",
+      "image": "danielqsj/kafka-exporter:v1.12.0"
     }
   ],
   "volumes": [
@@ -224,9 +241,11 @@
   "compatibility": {
     "status": "pending-live-verification",
     "notes": [
-      "The pinned Eureka server and Gateway use different Spring Boot / Spring Cloud patch trains but communicate through the Eureka HTTP API; the runtime E2E workflow verifies client registration and gateway discovery.",
-      "Training-Service and Trains-Service now include Eureka client dependencies in their pinned revisions; the runtime E2E workflow verifies registration before traffic tests.",
-      "Training-Service targets Java 17; Eureka Server, API Gateway, and Trains-Service target Java 21."
+      "The pinned Eureka server uses the dedicated Boot 4-compatible feat/boot4-eureka-compatible line; the repository default main branch is a different Boot 3.5 baseline and must not replace this pin.",
+      "API Gateway, Training-Service, Trains-Service, Training-Nutrition, Training-Notification, Saga-Orchestrator, and Recommendation-Service are pinned to verified main revisions; exact revisions are checked out by CI.",
+      "Spring Boot patch baselines are intentionally service-specific: Eureka and Training-Notification use 4.0.10; API Gateway, Training-Service, Trains-Service, Training-Nutrition, Saga-Orchestrator, and Recommendation-Service use 4.1.4.",
+      "Spring Cloud patch baselines are 2025.1.5 for Eureka, Trains-Service, and Training-Notification, and 2025.1.6 for API Gateway, Training-Service, Training-Nutrition, Saga-Orchestrator, and Recommendation-Service; runtime E2E validates Eureka registration and routing.",
+      "Training-Service and Training-Notification target Java 17; Saga-Orchestrator targets Java 17; Eureka Server, API Gateway, Trains-Service, Training-Nutrition, and Recommendation-Service target Java 21."
     ]
   },
   "resourcePolicy": {
@@ -241,8 +260,8 @@
     },
     {
       "service": "training-notification",
-      "sha": "12eac99c9d7aeb4937e4477447a93efccb35b774",
-      "branch": "fix/prometheus-registry-runtime-dependency-20261230"
+      "sha": "e39eaf20bf9bcb0e5476c09a1149cb48de4d779f",
+      "branch": "main"
     },
     {
       "service": "saga-orchestrator",
