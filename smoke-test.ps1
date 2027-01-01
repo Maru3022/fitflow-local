@@ -59,6 +59,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 $requiredDltTopics = @(
     'saga.notification.send.DLT',
+    'saga.notification.response.DLT',
+    'cabinet.create.DLT',
+    'nutrition.calculate.DLT',
+    'user.created.DLT',
+    'cabinet.response.DLT',
+    'nutrition.response.DLT',
     'training.outbox.DLT',
     'trains.outbox.DLT',
     'nutrition.outbox.DLT',
