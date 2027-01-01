@@ -213,6 +213,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           ./smoke-test.ps1
 
+      - name: Verify all service Outbox DLT delivery and persisted recovery state
+        working-directory: fitflow-local
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash ./scripts/verify-outbox-dlt-runtime.sh
+
       - name: Capture sanitized Compose diagnostics
         if: failure()
         working-directory: fitflow-local
