@@ -9,10 +9,13 @@
   "supportingRepositories": [
     {
       "repository": "https://github.com/Maru3022/Recommendation-Service",
-      "branch": "fix/recommendation-gateway-trust-20261229",
-      "sha": "c27a8e9b1d57c714fbd089c45846ee33f2a418c7",
+      "branch": "main",
+      "sha": "92e889117c12a4d81ea139d0e4a4a85200f1f6db",
       "directory": "..\\Recommendation-runtime-smoke",
-      "purpose": "Pinned Recommendation-Service application and observability configuration; fixes authenticated post action argument order"
+      "purpose": "Pinned Recommendation-Service application and observability configuration; fixes authenticated post action argument order",
+      "springBoot": "4.1.4",
+      "springCloud": "2025.1.6",
+      "java": "21"
     }
   ],
   "requiredEnvironment": [
@@ -87,8 +90,8 @@
     {
       "service": "api-gateway",
       "repository": "https://github.com/Maru3022/API_Gateway",
-      "branch": "fix/gateway-prometheus-scrape-20261229",
-      "sha": "068b87fc532e9a2bf966f389450de8df5a61792b",
+      "branch": "main",
+      "sha": "f36628f90bc39b26584aa73a0b126cef479da8a8",
       "contextVariable": "FITFLOW_GATEWAY_CONTEXT",
       "contextDirectory": "API_Gateway-opentelemetry",
       "image": "${SMOKE_PROJECT_NAME}-api-gateway",
@@ -101,8 +104,8 @@
     {
       "service": "training-service",
       "repository": "https://github.com/Maru3022/Training-Servive",
-      "branch": "fix/training-service-gateway-trust-20261229",
-      "sha": "485a492ad0ae8e616e494c50e55112f37cb4a593",
+      "branch": "main",
+      "sha": "5bc2a7b28c2556b1e262e0ea407e54a4368f1676",
       "contextVariable": "FITFLOW_TRAINING_CONTEXT",
       "contextDirectory": "Training-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-training-service",
@@ -115,8 +118,8 @@
     {
       "service": "trains-service",
       "repository": "https://github.com/Maru3022/Trains-Service",
-      "branch": "fix/production-safe-defaults-20261229",
-      "sha": "d0b232331906d7257d772172957aaa5a2237c928",
+      "branch": "main",
+      "sha": "2338c73b084eee68884f38366ccd159a14349305",
       "contextVariable": "FITFLOW_TRAINS_CONTEXT",
       "contextDirectory": "Trains-Service-otlp",
       "image": "${SMOKE_PROJECT_NAME}-trains-service",
@@ -236,17 +239,27 @@
   "dependencyPins": [
     {
       "service": "training-nutrition",
-      "sha": "16852bf338b1b6d8037de127b075108fdd990973",
-      "branch": "fix/prometheus-registry-runtime-dependency-20261230"
+      "sha": "7e177bf707c8d60a4bc4487027efbf6d7dfbd604",
+      "branch": "main",
+      "springBoot": "4.1.4",
+      "springCloud": "2025.1.6",
+      "java": "21"
     },
     {
       "service": "training-notification",
       "sha": "12eac99c9d7aeb4937e4477447a93efccb35b774",
-      "branch": "fix/prometheus-registry-runtime-dependency-20261230"
+      "branch": "fix/prometheus-registry-runtime-dependency-20261230",
+      "springBoot": "4.0.10",
+      "springCloud": "2025.1.5",
+      "java": "17"
     },
     {
       "service": "saga-orchestrator",
-      "sha": "a41b65578418d59ac6628f88cf9816331f846445"
+      "sha": "b5a3f54c56a8f22340f908c85e9309e2e2b091be",
+      "branch": "main",
+      "springBoot": "4.1.4",
+      "springCloud": "2025.1.6",
+      "java": "17"
     }
   ]
 }
