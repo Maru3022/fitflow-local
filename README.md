@@ -36,7 +36,7 @@
 
 ## 🧱 Что запускается
 
-Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. В текущей конфигурации 21 Compose service, включая одноразовый `kafka-init` для создания базовых Kafka topics и компонентов мониторинга. Smoke test отдельно проверяет наличие 11 обязательных DLT topics.
+Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. В текущей конфигурации 25 Compose services, включая одноразовый `kafka-init` для создания базовых Kafka topics и компонентов мониторинга. Smoke test отдельно проверяет наличие 11 обязательных DLT topics.
 
 | Слой | Compose service | Роль |
 |---|---|---|
@@ -51,6 +51,10 @@ Compose-файл объединяет инфраструктуру, backend-се
 | Monitoring | prometheus | Сбор метрик и вычисление alert rules |
 | Monitoring | alertmanager | Группировка и доставка уведомлений |
 | Monitoring | grafana | Дашборды и визуализация метрик |
+| Monitoring | postgres-exporter | Метрики PostgreSQL |
+| Monitoring | redis-exporter | Метрики Redis |
+| Monitoring | kafka-exporter | Метрики Kafka |
+| Initialization | postgres-exporter-init | Создание read-only роли для PostgreSQL exporter |
 | Discovery | eureka-server | Service registry |
 | Edge | api-gateway | HTTP entrypoint |
 | Business | training-service | Тренировки и упражнения |
