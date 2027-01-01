@@ -52,7 +52,7 @@ function Invoke-FitFlowJson {
     Invoke-RestMethod @parameters
 }
 
-Write-Host '0/9 Kafka DLT topic initialization'
+Write-Host '9/10 Kafka DLT topic initialization'
 $kafkaTopics = & docker compose @composeArgs exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
 if ($LASTEXITCODE -ne 0) {
     throw 'Kafka topic listing failed during the full-stack smoke test.'
@@ -69,7 +69,7 @@ if ($missingDltTopics.Count -gt 0) {
     throw "Kafka DLT topics were not initialized: $($missingDltTopics -join ', ')"
 }
 
-Write-Host '1/9 Registration'
+Write-Host '1/10 Registration'
 $auth = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/auth/register" -Body @{
     username = "smoke_$suffix"
     email = "smoke_$suffix@example.com"
@@ -78,7 +78,7 @@ $auth = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/auth/register" -Body @{
 }
 $headers = @{ Authorization = "Bearer $($auth.accessToken)" }
 
-Write-Host '2/9 Saga notification delivery'
+Write-Host '2/10 Saga notification delivery'
 $targetEmail = "smoke_$suffix@example.com"
 $mailDeadline = (Get-Date).AddSeconds(90)
 $notification = $null
@@ -102,11 +102,11 @@ if (-not $notification) {
     throw "Saga notification was not delivered to Mailpit for $targetEmail"
 }
 
-Write-Host '3/9 Profile'
+Write-Host '3/10 Profile'
 $me = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/users/me" -Headers $headers
 if ($me.id -ne $auth.user.id) { throw 'Profile identity does not match JWT identity' }
 
-Write-Host '4/9 Training'
+Write-Host '4/10 Training'
 $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers $headers -Body @{
     training_date = (Get-Date).ToString('yyyy-MM-dd')
     training_name = 'Smoke Test Workout'
@@ -114,11 +114,11 @@ $trainingId = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/trainings" -Headers
     sets = @()
 }
 
-Write-Host '5/9 Recommendations'
+Write-Host '5/10 Recommendations'
 $null = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/tips" -Headers $headers
 $advice = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/advice" -Headers $headers
 
-Write-Host '6/9 Nutrition'
+Write-Host '6/10 Nutrition'
 $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $headers -Body @{
     foodName = 'Smoke Test Meal'
     calories = 420
@@ -130,7 +130,7 @@ $meal = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/meal-logs" -Headers $head
 $meals = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/meal-logs" -Headers $headers
 if (-not ($meals | Where-Object { $_.id -eq $meal.id })) { throw 'Meal log was not persisted' }
 
-Write-Host '7/9 Community post'
+Write-Host '7/10 Community post'
 $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers -Body @{
     authorDisplayName = $me.fullName
     text = 'FitFlow integration smoke post'
@@ -140,7 +140,7 @@ $post = Invoke-FitFlowJson -Method Post -Uri "$baseUrl/posts" -Headers $headers 
     visibility = 'PUBLIC'
 }
 
-Write-Host '8/9 Personalized feed'
+Write-Host '8/10 Personalized feed'
 $feed = Invoke-FitFlowJson -Method Get -Uri "$baseUrl/feed/personalized?page=0&size=20" -Headers $headers
 
 Write-Host '9/10 Saga Outbox metrics'
