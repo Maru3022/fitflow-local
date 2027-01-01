@@ -411,6 +411,25 @@ jobs:
             --entrypoint /bin/sh \
             maven:3.9.12-eclipse-temurin-21 \
             -c 'mvn -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -Dmaven.repo.local=/tmp/m2 test'
+      - name: Pre-pull Redis image for Testcontainers
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Testcontainers uses the runner Docker daemon through the mounted socket.
+          # Pull the image before starting the nested Maven container so the test
+          # does not depend on Docker Hub availability during container startup.
+          for attempt in 1 2 3; do
+            if docker pull redis:7-alpine; then
+              docker image inspect redis:7-alpine >/dev/null
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Unable to pre-pull redis:7-alpine after three attempts."
+              exit 1
+            fi
+            echo "::warning::Redis image pull failed; retrying ($attempt/3)."
+            sleep "$((attempt * 15))"
+          done
       - name: Run Saga retry and compensation integration test
         working-directory: integration/saga-orchestrator
         shell: bash
