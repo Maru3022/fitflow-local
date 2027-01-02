@@ -36,7 +36,7 @@
 
 ## 🧱 Что запускается
 
-Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. В текущей конфигурации 21 сервис, включая одноразовый `kafka-init` для создания Kafka topics и компоненты мониторинга.
+Compose-файл объединяет инфраструктуру, backend-сервисы и frontend. В текущей конфигурации 25 Compose services, включая одноразовый `kafka-init` для создания базовых Kafka topics и компонентов мониторинга. Smoke test отдельно проверяет наличие 11 обязательных DLT topics.
 
 | Слой | Compose service | Роль |
 |---|---|---|
@@ -51,6 +51,10 @@ Compose-файл объединяет инфраструктуру, backend-се
 | Monitoring | prometheus | Сбор метрик и вычисление alert rules |
 | Monitoring | alertmanager | Группировка и доставка уведомлений |
 | Monitoring | grafana | Дашборды и визуализация метрик |
+| Monitoring | postgres-exporter | Метрики PostgreSQL |
+| Monitoring | redis-exporter | Метрики Redis |
+| Monitoring | kafka-exporter | Метрики Kafka |
+| Initialization | postgres-exporter-init | Создание read-only роли для PostgreSQL exporter |
 | Discovery | eureka-server | Service registry |
 | Edge | api-gateway | HTTP entrypoint |
 | Business | training-service | Тренировки и упражнения |
@@ -172,16 +176,17 @@ FitFlow/
 
 Smoke test выполняет последовательный сценарий через Gateway и проверяет основные интеграционные контракты:
 
-1. Регистрация пользователя.
-2. Проверка доставки Saga notification в Mailpit.
-3. Получение профиля текущего пользователя.
-4. Создание тренировки.
-5. Получение советов и персональной рекомендации.
-6. Создание и чтение meal log.
-7. Создание community post.
-8. Получение персональной ленты.
-9. Проверка Saga Outbox: Prometheus metrics endpoint экспортирует pending/failed counters.
-10. Проверка Prometheus: все восемь backend и три infrastructure scrape targets доступны, alert rules загружены, Grafana отвечает на health check.
+1. Проверка наличия 11 обязательных Kafka DLT topics.
+2. Регистрация пользователя.
+3. Проверка доставки Saga notification в Mailpit.
+4. Получение профиля текущего пользователя.
+5. Создание тренировки.
+6. Получение советов и персональной рекомендации.
+7. Создание и чтение meal log.
+8. Создание community post.
+9. Получение персональной ленты.
+10. Проверка Saga Outbox: Prometheus metrics endpoint экспортирует pending/failed counters.
+11. Проверка Prometheus: все восемь backend и три infrastructure scrape targets доступны, alert rules загружены, Grafana отвечает на health check.
 
 Скрипт использует динамический тестовый username/email, чтобы повторные локальные запуски не зависели от одного фиксированного пользователя.
 
@@ -268,3 +273,8 @@ Smoke test выполняет последовательный сценарий 
 Правила оповещают о недоступности backend и infrastructure scrape targets, недоступности PostgreSQL/Redis, повышенной доле HTTP 5xx и p95 latency API Gateway, Kafka consumer lag, наличии сообщений в retained DLT topics, растущем Saga Outbox backlog и событиях Outbox, исчерпавших retry limit. Локальные уведомления отправляются в Mailpit и доступны в http://localhost:8025.
 
 Для DLT используется разница `kafka_topic_partition_current_offset - kafka_topic_partition_oldest_offset` по темам с суффиксом `.DLT`; это число записей, всё ещё удерживаемых в DLT topic, а не счётчик всех исторических ошибок. Это локальная observability-конфигурация, а не готовый production receiver. Перед серверным развёртыванием нужно заменить Mailpit на реальный SMTP/webhook receiver, настроить защищённый доступ к Grafana/Prometheus/Alertmanager и проверить thresholds/retention по фактической нагрузке.
+
+
+## Актуальность конфигурации
+
+Версии инфраструктурных образов и runtime-ограничения задаются в `compose.yaml` и `compose.runtime-limits.yaml`; закреплённые revisions приложений и их Java/Spring baselines описаны в `runtime-manifest.json`. Не копируйте версии из README в deployment без сверки с этими файлами. Локальный Compose runtime и зелёные CI-проверки не подтверждают публичный production deployment, внешнюю доставку alert-уведомлений или off-host backup/restore.
